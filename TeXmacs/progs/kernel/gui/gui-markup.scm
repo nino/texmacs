@@ -115,7 +115,7 @@
 
 (tm-define-macro ($promise cmd)
   (:synopsis "Promise widgets")
-  `(list 'promise (lambda () ,cmd)))
+  `(list 'promise (thunk/source ,cmd)))
 
 (tm-define-macro ($menu-link w)
   (:synopsis "Make dynamic link to another widget")
@@ -289,7 +289,7 @@
   (:synopsis "Make button")
   (if developer-mode?
     (ahash-set! all-translations text #t))
-  `(list ,text (lambda () ,@cmds)))
+  `(list ,text (thunk/source ,@cmds)))
 
 (tm-define-macro ($check text check pred?)
   (:synopsis "Make check")

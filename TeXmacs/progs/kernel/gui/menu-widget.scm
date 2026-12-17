@@ -403,7 +403,8 @@
   "Helper routines for menu-widget and kbd-define"
   (and (procedure? action)
        (with source (procedure-source action)
-         (and (== (car source) 'lambda)
+         (and (pair? source)
+              (== (car source) 'lambda)
               (== (cadr source) '())
               (null? (cdddr source))
               (caddr source)))))

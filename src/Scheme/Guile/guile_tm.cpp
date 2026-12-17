@@ -32,11 +32,38 @@ static void (*old_call_back) (int, char**)= NULL;
 static void
 new_call_back (void *closure, int argc, char** argv) {
   (void) closure;
-  
+#ifdef GUILE_D
+  // Guile 2+ runs finalizers on a separate thread by default.  Smob free
+  // functions call tm_delete, and TeXmacs' allocator is not thread-safe,
+  // so run finalizers on the main thread instead (see TeXmacs_call_scm).
+  scm_set_automatic_finalization_enabled (0);
+#endif
   old_call_back (argc, argv);
 }
 #endif
 
+
+#ifdef GUILE_D
+// TeXmacs strings cross into Scheme as Latin-1 (one char per byte).  A string
+// with characters above 255 cannot go back that way: report it, and encode
+// it as UTF-8 instead of throwing.  FIXME: use UTF-8 throughout.
+char*
+tm_scm_to_latin1_stringn (SCM s, size_t* len) {
+  size_t n= scm_c_string_length (s);
+  for (size_t i= 0; i < n; i++)
+    if (SCM_CHAR (scm_c_string_ref (s, i)) > 255) {
+      static int reported= 0;
+      if (reported++ < 5) {
+        SCM port= scm_current_error_port ();
+        scm_puts ("TeXmacs] wide string passed to C++: ", port);
+        scm_write (s, port);
+        scm_newline (port);
+      }
+      return scm_to_utf8_stringn (s, len);
+    }
+  return scm_to_latin1_stringn (s, len);
+}
+#endif
 
 int guile_argc;
 char **guile_argv;
@@ -209,6 +236,9 @@ TeXmacs_lazy_call_scm (arg_list* args) {
 
 static SCM
 TeXmacs_call_scm (arg_list *args) {
+#ifdef GUILE_D
+  scm_run_finalizers ();
+#endif
 #ifndef DEBUG_ON
   return scm_internal_catch (SCM_BOOL_T,
                              (scm_t_catch_body) TeXmacs_lazy_call_scm, (void*) args,
@@ -583,11 +613,41 @@ initialize_scheme () {
   // a module file is autoloaded.  (eval-string restores the current module,
   // so this has to be done from C.)
   scm_set_current_module (scm_c_resolve_module ("guile"));
-  if (getenv ("TM_GUILE_LOAD_TRACE") != NULL)
-    scm_c_eval_string ("(set! %load-hook (lambda (f) "
-                       "(display \"[load] \" (current-error-port)) "
-                       "(display f (current-error-port)) "
-                       "(newline (current-error-port))))");
+  // Read Scheme files byte for byte, as Guile 1.8 did: TeXmacs strings are
+  // byte strings and cross into Scheme as Latin-1 (see guile_tm.hpp).
+  // FIXME: switch everything to proper UTF-8 instead.
+  // primitive-load decodes as UTF-8 unless the file has a coding: cookie, but
+  // it reads through current-reader if that is set.  Module autoloading
+  // resets current-reader, so %load-hook, which runs just before each file
+  // is opened, sets it again.
+  scm_c_eval_string ("(fluid-set! %default-port-encoding \"ISO-8859-1\")");
+  scm_c_eval_string (
+    "(define tm-last-read #f)"
+    "(define (tm-latin1-reader port)"
+    "  (if (not (equal? (port-encoding port) \"ISO-8859-1\"))"
+    "      (set-port-encoding! port \"ISO-8859-1\"))"
+    "  (set! tm-last-read (cons (port-filename port) (port-line port)))"
+    "  (read port))"
+    "(fluid-set! current-reader tm-latin1-reader)");
+  if (getenv ("TM_GUILE_LOAD_TRACE") == NULL)
+    scm_c_eval_string (
+      "(set! %load-hook (lambda (f)"
+      "  (fluid-set! current-reader tm-latin1-reader)))");
+  else {
+    // Print each file as it loads, and a backtrace on kill -USR1 <pid>
+    scm_c_eval_string (
+      "(set! %load-hook (lambda (f)"
+      "  (fluid-set! current-reader tm-latin1-reader)"
+      "  (display \"[load] \" (current-error-port))"
+      "  (display f (current-error-port))"
+      "  (newline (current-error-port))))"
+      "(sigaction SIGUSR1 (lambda (sig)"
+      "  (display \"[usr1] last read: \" (current-error-port))"
+      "  (write tm-last-read (current-error-port))"
+      "  (newline (current-error-port))"
+      "  (display-backtrace (make-stack #t) (current-error-port))"
+      "  (force-output (current-error-port))))");
+  }
 #endif
   scm_c_eval_string (init_prg);
   initialize_smobs ();

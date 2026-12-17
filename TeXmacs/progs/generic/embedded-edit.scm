@@ -119,7 +119,7 @@
 
 (define (embedded-list t)
   (let* ((tl (tree-search t embedded-image-context?))
-         (il (... 1 (length tl)))
+         (il (..= 1 (length tl)))
          (fl (map embedded-propose tl il)))
     (map list tl fl)))
 

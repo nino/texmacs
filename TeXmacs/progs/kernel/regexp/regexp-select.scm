@@ -270,6 +270,16 @@
     ;; (display* "sols= " sols "\n")
     (map cadr sols)))
 
+(if (guile-d?)
+    ;; Guile 2+: definitions nested in (if ...) are local, so install the
+    ;; bindings into the shared module at run time instead
+    (let ((gs (and (not (os-mingw?)) select)))
+      (module-define! texmacs-user 'guile-select gs)
+      (module-define! texmacs-user 'select
+        (lambda args
+          (if (or (not gs) (= (length args) 2))
+              (apply tm-select args)
+              (apply gs args)))))
 (if (os-mingw?) ;; mingw guile does not define select
     (with-module texmacs-user
       (define-public (select . args) (apply tm-select args)))
@@ -279,7 +289,7 @@
 	       (import-from (kernel regexp regexp-select))
 	       (if (= (length args) 2)
 		   (apply tm-select args)
-		   (apply guile-select args))))))
+		   (apply guile-select args)))))))
 
 (define-public (tm-ref t . l)
   (and (tm? t)

@@ -43,11 +43,15 @@
           (list 'begin defn arch1 arch2 logic-cmd)))))
 
 (define-public-macro (texmacs-modes . l)
-  `(begin
-     (set! temp-module ,(current-module))
-     (set-current-module texmacs-user)
-     ,@(map texmacs-mode l)
-     (set-current-module temp-module)))
+  (if (guile-d?)
+      ;; Guile 2+: define in the shared module without leaving unbound
+      ;; placeholders in the current one
+      `(eval '(begin ,@(map texmacs-mode l)) texmacs-user)
+      `(begin
+         (set! temp-module (current-module))
+         (set-current-module texmacs-user)
+         ,@(map texmacs-mode l)
+         (set-current-module temp-module))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Checking modes

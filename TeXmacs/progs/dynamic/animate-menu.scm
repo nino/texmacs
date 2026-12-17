@@ -319,7 +319,7 @@
          (a (anim-control-times t)))
     (minibar
       (text "[")
-      (for (i (... 0 n))
+      (for (i (..= 0 n))
         (let* ((x (exact->inexact (* e i)))
                (now? (< (abs (- x c)) h))
                (sym (if now? "*" (if (in? x a) "+" "-"))))

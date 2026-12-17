@@ -69,13 +69,13 @@
 (define-public (number->keyword x)
   (symbol->keyword (string->symbol (string-append "%" (number->string x)))))
 
-(if (guile-c?)
-    (define-public (save-object file value)
+;; A single top-level definition: Guile 2+ makes definitions nested in (if ...)
+;; local.  ((guile-c?) uses pretty-print, which is loaded in boot.scm.)
+(define-public (save-object file value)
+  (if (guile-c?)
       (pretty-print value (open-file (url-materialize file "") OPEN_WRITE))
-      (flush-all-ports))
-    (define-public (save-object file value)
-      (write value (open-file (url-materialize file "") OPEN_WRITE))
-      (flush-all-ports)))
+      (write value (open-file (url-materialize file "") OPEN_WRITE)))
+  (flush-all-ports))
 
 (define-public (load-object file)
   (let ((r (catch #t
@@ -147,7 +147,9 @@
       (range-list start end 1)
       (range-list start end (car delta))))
 
-(define-public (... start end . delta)
+;; Inclusive range.  Formerly called "...", which is a reserved syntactic
+;; keyword in Guile 2+.
+(define-public (..= start end . delta)
   (if (null? delta)
       (range-list* start end 1)
       (range-list* start end (car delta))))

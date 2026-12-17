@@ -65,9 +65,9 @@
 (define (ca*r x) (if (pair? x) (ca*r (car x)) x))
 (define (ca*adr x) (ca*r (cadr x)))
 
-(define (lambda* head body)
+(define (tm-lambda* head body)
   (if (pair? head)
-      (lambda* (car head) `((lambda ,(cdr head) ,@body)))
+      (tm-lambda* (car head) `((lambda ,(cdr head) ,@body)))
       (car body)))
 
 (define (listify args)
@@ -240,14 +240,14 @@
 (define-public-macro (tm-define-overloaded head . body)
   (let* ((var (ca*r head))
          (nbody (tm-add-condition var head body))
-         (nval (lambda* head nbody)))
+         (nval (tm-lambda* head nbody)))
     (if (ahash-ref tm-defined-table var)
         `(let ((former ,var))
            ;;(if (== (length (ahash-ref tm-defined-table ',var)) 1)
            ;;    (display* "Overloaded " ',var "\n"))
            ;;(display* "Overloaded " ',var "\n")
            ;;(display* "   " ',nval "\n")
-           (set! temp-module ,(current-module))
+           (set! temp-module (current-module))
            (set! temp-value ,nval)
            (set-current-module texmacs-user)
            (set! ,var temp-value)
@@ -265,13 +265,17 @@
              (display* "   " ',nval "\n"))
            ;;(display* "Defined " ',var "\n")
            ;;(if (nnull? cur-conds) (display* "   " ',nval "\n"))
-           (set! temp-module ,(current-module))
+           (set! temp-module (current-module))
            (set! temp-value
                  (if (null? cur-conds) ,nval
                      ,(list 'let '((former (lambda args (noop)))) nval)))
-           (set-current-module texmacs-user)
-           (define-public ,var temp-value)
-           (set-current-module temp-module)
+           ,@(if (guile-d?)
+                 ;; Guile 2+: a define inside this form would also leave an
+                 ;; unbound placeholder in the current module
+                 `((eval '(define-public ,var temp-value) texmacs-user))
+                 `((set-current-module texmacs-user)
+                   (define-public ,var temp-value)
+                   (set-current-module temp-module)))
            (ahash-set! tm-defined-table ',var (list ',nval))
            (ahash-set! tm-defined-name ,var ',var)
            (ahash-set! tm-defined-module ',var
@@ -306,13 +310,19 @@
     ;;(display* "   " `(tm-define ,macro-head ,@body) "\n")
     ;;(display* "   " `(define-public-macro ,head
     ;;                   ,(apply* (ca*r macro-head) head)) "\n")
-    `(begin
-       (tm-define ,macro-head ,@body)
-       (set! temp-module ,(current-module))
-       (set-current-module texmacs-user)
-       (define-public-macro ,head
-         ,(apply* (ca*r macro-head) head))
-       (set-current-module temp-module))))
+    (if (guile-d?)
+        `(begin
+           (tm-define ,macro-head ,@body)
+           (eval '(define-public-macro ,head
+                    ,(apply* (ca*r macro-head) head))
+                 texmacs-user))
+        `(begin
+           (tm-define ,macro-head ,@body)
+           (set! temp-module (current-module))
+           (set-current-module texmacs-user)
+           (define-public-macro ,head
+             ,(apply* (ca*r macro-head) head))
+           (set-current-module temp-module)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Associating extra properties to existing function symbols
@@ -351,7 +361,9 @@
        (tm-define (,name . args)
          ,@opts
          (let* ((m (resolve-module ',module))
-                (p (module-ref texmacs-user '%module-public-interface))
+                (p (if (guile-d?)
+                       (module-public-interface texmacs-user)
+                       (module-ref texmacs-user '%module-public-interface)))
                 (r (module-ref p ',name #f)))
            (if (not r)
                (texmacs-error "lazy-define"

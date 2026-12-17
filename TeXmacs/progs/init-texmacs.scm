@@ -107,10 +107,12 @@
 (inherit-modules (kernel regexp regexp-match) (kernel regexp regexp-select))
 (inherit-modules (kernel logic logic-rules) (kernel logic logic-query)
                  (kernel logic logic-data))
-(inherit-modules (kernel texmacs tm-define)
+;; tm-dialogue comes early: tm-modes and tm-plugins use its macros, and
+;; Guile 2+ expands macros when a file loads, not when the code first runs
+(inherit-modules (kernel texmacs tm-define) (kernel texmacs tm-dialogue)
                  (kernel texmacs tm-preferences) (kernel texmacs tm-modes)
                  (kernel texmacs tm-plugins) (kernel texmacs tm-secure)
-                 (kernel texmacs tm-convert) (kernel texmacs tm-dialogue)
+                 (kernel texmacs tm-convert)
                  (kernel texmacs tm-language) (kernel texmacs tm-file-system)
                  (kernel texmacs tm-states))
 (inherit-modules (kernel gui gui-markup)

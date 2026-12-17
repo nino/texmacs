@@ -21,6 +21,21 @@
 (define (guile-c?) (equal? (scheme-dialect) "guile-c"))
 (define (guile-d?) (equal? (scheme-dialect) "guile-d"))
 (define (guile-b-c?) (or (guile-b?) (guile-c?)))
+;; Guile 2+ does not keep the source of closures, which TeXmacs reads to find
+;; menu balloons, shortcuts and check marks.  thunk/source makes a thunk that
+;; remembers its source; procedure-source falls back to it.
+(define-macro (thunk/source . body)
+  (if (guile-d?)
+      `(let ((p (lambda () ,@body)))
+         (set-procedure-property! p 'tm-source '(lambda () ,@body))
+         p)
+      `(lambda () ,@body)))
+(if (guile-d?)
+    (let ((core-procedure-source procedure-source))
+      (set! procedure-source
+            (lambda (p)
+              (or (procedure-property p 'tm-source)
+                  (core-procedure-source p))))))
 ;; lazy-catch was removed in Guile 2; with-throw-handler is its replacement
 (define lazy-catch
   (if (guile-d?)
@@ -148,7 +163,12 @@
 	(set! l (cons `(eval-when (expand load eval)
                          (use-modules (ice-9 curried-definitions))
                          (for-each (lambda (i) (module-use! (current-module) i))
-                                   tm-inherited-interfaces))
+                                   tm-inherited-interfaces)
+                         ;; Look up names through the root module itself, not
+                         ;; just its interface: it imports every module
+                         ;; inherited later, so names defined in later modules
+                         ;; resolve at run time, as in Guile 1.8
+                         (module-use! (current-module) (resolve-module '(guile))))
                       l)))
     ;;(display "loading ") (display name) (display "\n")
     `(begin

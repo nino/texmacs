@@ -83,9 +83,10 @@
 #define scm_scm2double scm_to_double
 // TeXmacs strings are byte strings (not UTF-8); Latin-1 maps bytes 1:1
 #define scm_str2scm scm_from_latin1_stringn
-#define scm_scm2str scm_to_latin1_stringn
+char* tm_scm_to_latin1_stringn (SCM s, size_t* len);
+#define scm_scm2str tm_scm_to_latin1_stringn
 #define scm_symbol2scm scm_from_latin1_symbol
-#define scm_scm2symbol(x,y) scm_to_latin1_stringn(scm_symbol_to_string(x),y)
+#define scm_scm2symbol(x,y) tm_scm_to_latin1_stringn(scm_symbol_to_string(x),y)
 // Removed after Guile 1.8
 #define scm_sizet size_t
 

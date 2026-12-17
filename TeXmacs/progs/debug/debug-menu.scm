@@ -47,7 +47,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (menu-bind provoke-error-menu
-  (xxx))
+  ;; Fails when the menu is shown, not when this file is loaded
+  (dynamic (xxx)))
 
 (menu-bind debug-menu
   (-> "Guile"

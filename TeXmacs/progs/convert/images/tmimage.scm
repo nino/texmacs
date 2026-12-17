@@ -43,8 +43,8 @@
   (url-glue (url-temp) (string-append "." ext)))
 
 (if (not (defined? 'string-contains)) ; for s7
-    (define (string-contains ss s)
-       (string-position s ss)))
+    (module-define! (current-module) 'string-contains
+                    (lambda (ss s) (string-position s ss))))
        
 (define (debug . args)
   (when (debug-get "convert")
