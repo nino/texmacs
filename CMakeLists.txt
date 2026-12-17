@@ -398,7 +398,10 @@ endif ()
 option (USE_GNUTLS "use GnuTLS" ON)
 if (USE_GNUTLS)
   pkg_check_modules (GNUTLS QUIET gnutls hogweed nettle)
-  if (NOT GNUTLS_FOUND)
+  if (GNUTLS_FOUND)
+    # pkg-config gives bare names in GNUTLS_LIBRARIES; use full paths
+    set (GNUTLS_LIBRARIES ${GNUTLS_LINK_LIBRARIES})
+  else ()
     find_package (GnuTLS REQUIRED)
   endif ()
   set (USE_GNUTLS 1)
@@ -542,7 +545,15 @@ if (WIN32)
     list (REMOVE_ITEM TeXmacs_OS_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/src/Plugins/Windows/windows32_entrypoint.cpp")
   endif ()
 elseif (APPLE)
-  # Apple/Cocoa
+  # Apple uses the Unix OS layer, as in the autotools build (CONFIG_OS_COMPAT=Unix)
+  file (GLOB TeXmacs_OS_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/src/Plugins/Unix/*.cpp")
+  list (REMOVE_ITEM TeXmacs_OS_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/src/Plugins/Unix/unix_entrypoint.cpp")
+  # Objective-C(++) MacOS extensions, as in the autotools build (CONFIG_MACOS)
+  enable_language (OBJC OBJCXX)
+  file (GLOB TeXmacs_MacOS_SRCS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/Plugins/MacOS/*.m"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/Plugins/MacOS/*.mm")
+  list (APPEND TeXmacs_OS_SRCS ${TeXmacs_MacOS_SRCS})
 else ()
   file (GLOB TeXmacs_OS_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/src/Plugins/Unix/*.cpp")
   list (REMOVE_ITEM TeXmacs_OS_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/src/Plugins/Unix/unix_entrypoint.cpp")
@@ -673,6 +684,10 @@ set (TeXmacs_Libraries
   ${GNUTLS_LIBRARIES}
   ${GNUTLS_EXTRA_LIBS}
 )
+
+if (APPLE)
+  list (APPEND TeXmacs_Libraries "-framework Cocoa" "-framework IOKit")
+endif ()
 
 if (USE_RESVG)
   list (APPEND TeXmacs_Libraries ${RESVG_LIBRARIES})

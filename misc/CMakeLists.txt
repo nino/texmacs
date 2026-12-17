@@ -45,7 +45,11 @@ if (NOT WIN32)
   set(TOOLS "texmacs" "fig2ps")
   set(MAN_SECTION "1")
   foreach(TOOL ${TOOLS})
-    set(TOOL_MANFILE ${CMAKE_CURRENT_SOURCE_DIR}/man/${TOOL}.${MAN_SECTION})
+    if (TOOL STREQUAL "texmacs")
+      set(TOOL_MANFILE ${MAN_TARGET_FILE})
+    else ()
+      set(TOOL_MANFILE ${CMAKE_CURRENT_SOURCE_DIR}/man/${TOOL}.${MAN_SECTION})
+    endif ()
     set(TOOL_MANFILE_GZ ${CMAKE_CURRENT_BINARY_DIR}/${TOOL}.${MAN_SECTION}.gz)
     add_custom_command(
       OUTPUT ${TOOL_MANFILE_GZ}

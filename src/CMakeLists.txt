@@ -125,6 +125,7 @@ elseif (APPLE)
   set (TeXmacs_binary_name "TeXmacs")
   add_executable (${TeXmacs_binary_name} MACOSX_BUNDLE
     $<TARGET_OBJECTS:texmacs_body>
+    "${TEXMACS_SOURCE_DIR}/src/Plugins/Unix/unix_entrypoint.cpp"
   )
   target_include_directories (${TeXmacs_binary_name} PRIVATE ${TeXmacs_Include_Dirs})
   target_compile_options (${TeXmacs_binary_name} PRIVATE
