@@ -540,7 +540,7 @@ set_global_options  (int argc, char** argv)  {
   // End options via environment variables
 
   // Further user preferences
-  string native= (gui_version () == "qt4"? string ("on"): string ("off"));
+  string native= (gui_version () == "qt4" || os_macos ()? string ("on"): string ("off"));
   string unify = (gui_version () == "qt4"? string ("on"): string ("off"));
   string mini  = (os_macos ()? string ("off"): string ("on"));
   if (tm_style_sheet != "") mini= "off";

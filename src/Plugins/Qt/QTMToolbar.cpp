@@ -441,22 +441,26 @@ void QTMToolbar::updateNavButtons () {
 
   QWidget* content = mScrollArea->widget();
   if (!content) {
-    setLeftActVisible(false);
-    setRightActVisible(false);
+    mLeftBtn->setVisible(false);
+    mRightBtn->setVisible(false);
     return;
   }
 
-  const int contentW  = content->sizeHint().width();
-  const int viewportW = mScrollArea->viewport()->width();
+  // Compare against the whole toolbar width rather than the viewport, so that
+  // showing or hiding the navigation buttons cannot flip the decision.
+  const int contentW = content->sizeHint().width();
+  const bool needScroll = contentW > width();
 
-  const bool needScroll = contentW > viewportW;
-
+  // Only reserve room for the navigation buttons when the content overflows;
+  // otherwise they leave an empty gap at both ends of the toolbar.
+  mLeftBtn->setVisible(needScroll);
+  mRightBtn->setVisible(needScroll);
   if (!needScroll) {
     setLeftActVisible(false);
     setRightActVisible(false);
     return;
   }
-  
+
   QScrollBar* h = mScrollArea->horizontalScrollBar();
   const bool atLeft  = (h->value() <= h->minimum());
   const bool atRight = (h->value() >= h->maximum());

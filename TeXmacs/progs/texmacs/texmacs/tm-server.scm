@@ -87,7 +87,7 @@
   (noop))
 
 (define (get-default-native-menubar)
-  (if (qt4-gui?) "on" "off"))
+  (if (or (qt4-gui?) (os-macos?)) "on" "off"))
 
 (define (get-default-unified-toolbar)
   (if (qt4-gui?) "on" "off"))
