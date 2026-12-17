@@ -77,14 +77,17 @@
 #define scm_is_double scm_is_real
 #define scm_new_procedure(name,r,a,b,c) scm_c_define_gsubr(name,a,b,c,(scm_t_subr)r)
 #define scm_lookup_string(name) scm_variable_ref(scm_c_lookup(name))
-#define scm_long2scm scm_long2num
-#define scm_scm2long(x) scm_num2long(x,SCM_ARG1,"scm2long")
+#define scm_long2scm scm_from_long
+#define scm_scm2long(x) scm_to_long(x)
 #define scm_double2scm scm_from_double
 #define scm_scm2double scm_to_double
-#define scm_str2scm scm_from_locale_stringn
-#define scm_scm2str scm_to_locale_stringn
-#define scm_symbol2scm scm_from_locale_symbol
-#define scm_scm2symbol(x,y) scm_to_locale_stringn(scm_symbol_to_string(x),y)
+// TeXmacs strings are byte strings (not UTF-8); Latin-1 maps bytes 1:1
+#define scm_str2scm scm_from_latin1_stringn
+#define scm_scm2str scm_to_latin1_stringn
+#define scm_symbol2scm scm_from_latin1_symbol
+#define scm_scm2symbol(x,y) scm_to_latin1_stringn(scm_symbol_to_string(x),y)
+// Removed after Guile 1.8
+#define scm_sizet size_t
 
 #else
 #ifdef GUILE_C

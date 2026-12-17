@@ -19,7 +19,13 @@
 (define (guile-a?) (equal? (scheme-dialect) "guile-a"))
 (define (guile-b?) (equal? (scheme-dialect) "guile-b"))
 (define (guile-c?) (equal? (scheme-dialect) "guile-c"))
+(define (guile-d?) (equal? (scheme-dialect) "guile-d"))
 (define (guile-b-c?) (or (guile-b?) (guile-c?)))
+;; lazy-catch was removed in Guile 2; with-throw-handler is its replacement
+(define lazy-catch
+  (if (guile-d?)
+      (lambda (key thunk handler) (with-throw-handler key thunk handler))
+      lazy-catch))
 (if (guile-c?) (use-modules (ice-9 rdelim) (ice-9 pretty-print)))
 (define has-look-and-feel? (lambda (x) (== x "emacs")))
 
@@ -52,21 +58,13 @@
       `(define-public ,head ,@body)
       '(noop)))
 
-(if (guile-a?)
-    (define-macro (define-public-macro head . body)
-      `(define-public ,(car head)
-	 ;; FIXME: why can't we use procedure->macro
-	 ;; for a non-memoizing variant?
-	 (procedure->memoizing-macro
-	  (lambda (cmd env)
-	    (apply (lambda ,(cdr head) ,@body) (cdr cmd)))))))
-
-(if (not (guile-a?))
-    (define-macro (define-public-macro head . body)
-      `(begin
-	 (define-macro ,(car head)
-	   (lambda ,(cdr head) ,@body))
-	 (export ,(car head)))))
+;; Definitions inside (if ...) are not allowed in Guile 2+, so only the
+;; non guile-a variant is kept (guile-a is Guile 1.4).
+(define-macro (define-public-macro head . body)
+  `(begin
+     (define-macro ,(car head)
+       (lambda ,(cdr head) ,@body))
+     (export ,(car head))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; On-entry and on-exit macros
@@ -95,30 +93,39 @@
 ;; Module handling
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(if (guile-a?)
-    (begin
-      (define import-from use-modules)
-      (define re-export export)))
-
-(if (guile-b-c?)
-    (begin
-      (define-macro (import-from . modules)
-	`(process-use-modules
-	  (list ,@(map (lambda (m)
-			 `(list ,@(compile-interface-spec m)))
-		       modules))))
-      ;; FIXME: why does this not work?
-      ;; (define-macro (import-from . modules)
-      ;;   (define (import-from-body module)
-      ;;     `(module-use! (current-module) (resolve-module ',module)))
-      ;;   `(begin
-      ;;     ,@(map import-from-body modules)))
-      ))
+(define-macro (import-from . modules)
+  (if (guile-d?)
+      `(use-modules ,@modules)
+      `(process-use-modules
+        (list ,@(map (lambda (m)
+                       `(list ,@(compile-interface-spec m)))
+                     modules)))))
 
 (define-macro (inherit-modules . which-list)
+  (if (guile-d?)
+      ;; Guile 2+: attach each module's interface at run time, in order, so
+      ;; that its macros are visible to the next module when it is compiled.
+      ;; Everything imports the root module, so this makes the bindings
+      ;; visible everywhere, as re-exporting them did in Guile 1.8.
+      `(begin
+         ,@(map (lambda (m)
+                  `(let ((i (resolve-interface ',m)))
+                     (module-use! (current-module) i)
+                     (set! tm-inherited-interfaces
+                           (append tm-inherited-interfaces (list i)))))
+                which-list))
+      (inherit-modules-1-8 which-list)))
+
+;; Guile 2+: module imports are not transitive, so every TeXmacs module also
+;; imports the interfaces inherited so far (see texmacs-module)
+(define tm-inherited-interfaces '())
+
+(define (inherit-modules-1-8 which-list)
   (define (module-exports which)
     (let* ((m (resolve-module which))
-	   (m-public (module-ref m '%module-public-interface)))
+	   (m-public (if (guile-d?)
+                         (module-public-interface m)
+                         (module-ref m '%module-public-interface))))
       (module-map (lambda (sym var) sym) m-public)))
   (let ((l (apply append (map module-exports which-list))))
     `(begin
@@ -137,6 +144,12 @@
   (let ((l (map-in-order transform options)))
     (if (guile-b-c?)
 	(set! l (cons `(module-use! (current-module) ,texmacs-user) l)))
+    (if (guile-d?)
+	(set! l (cons `(eval-when (expand load eval)
+                         (use-modules (ice-9 curried-definitions))
+                         (for-each (lambda (i) (module-use! (current-module) i))
+                                   tm-inherited-interfaces))
+                      l)))
     ;;(display "loading ") (display name) (display "\n")
     `(begin
        (define-module ,name)

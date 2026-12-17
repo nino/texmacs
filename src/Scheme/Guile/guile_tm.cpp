@@ -72,6 +72,27 @@ TeXmacs_lazy_catcher (void *data, SCM tag, SCM throw_args) {
   return SCM_UNSPECIFIED; /* never returns */
 }
 
+#ifdef GUILE_D
+/* Guile 2+ removed lazy catch; a pre-unwind throw handler sees the error
+   before the stack unwinds. It only reports the error: once it returns,
+   the throw continues to the enclosing scm_internal_catch. */
+static SCM
+TeXmacs_preunwind_handler (void *data, SCM tag, SCM throw_args) {
+  SCM eport= scm_current_error_port();
+  scm_handle_by_message_noexit (data, tag, throw_args);
+  scm_force_output (eport);
+  return SCM_UNSPECIFIED;
+}
+
+static SCM
+scm_internal_lazy_catch (SCM tag, scm_t_catch_body body, void *body_data,
+                         scm_t_catch_handler handler, void *handler_data) {
+  (void) handler;
+  return scm_c_with_throw_handler (tag, body, body_data,
+                                   TeXmacs_preunwind_handler, handler_data, 0);
+}
+#endif
+
 SCM
 TeXmacs_catcher (void *data, SCM tag, SCM args) {
   (void) data;
@@ -539,7 +560,9 @@ initialize_scheme () {
   const char* init_prg =
   "(read-set! keywords 'prefix)\n"
   "(read-enable 'positions)\n"
+#ifndef GUILE_D
   "(debug-enable 'debug)\n"
+#endif
 #ifdef DEBUG_ON
   "(debug-enable 'backtrace)\n"
 #endif
@@ -554,6 +577,18 @@ initialize_scheme () {
   "(define (texmacs-version) \"" TEXMACS_VERSION "\")\n"
   "(define object-stack '(()))";
   
+#ifdef GUILE_D
+  // As in Guile 1.8, evaluate TeXmacs' own definitions in the root module,
+  // which every module imports, so that e.g. texmacs-module is visible when
+  // a module file is autoloaded.  (eval-string restores the current module,
+  // so this has to be done from C.)
+  scm_set_current_module (scm_c_resolve_module ("guile"));
+  if (getenv ("TM_GUILE_LOAD_TRACE") != NULL)
+    scm_c_eval_string ("(set! %load-hook (lambda (f) "
+                       "(display \"[load] \" (current-error-port)) "
+                       "(display f (current-error-port)) "
+                       "(newline (current-error-port))))");
+#endif
   scm_c_eval_string (init_prg);
   initialize_smobs ();
   initialize_glue ();

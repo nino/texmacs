@@ -263,6 +263,8 @@ if (SCHEME_IMPL STREQUAL "embedded18" OR SCHEME_IMPL STREQUAL "tm-guile188")
   )
 else ()
   pkg_search_module (Guile REQUIRED guile-1.8 guile-3.0 guile-2.2 guile-2.0)
+  # pkg-config gives bare names in Guile_LIBRARIES; use full paths
+  set (Guile_LIBRARIES ${Guile_LINK_LIBRARIES})
   if (Guile_VERSION VERSION_LESS 2.0)
     set (GUILE_C 1)
   else ()

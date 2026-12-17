@@ -11,7 +11,9 @@
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(cond ((os-mingw?)
+(cond ((equal? (scheme-dialect) "guile-d")
+       #t) ; no stack limit option in Guile 2+
+      ((os-mingw?)
        (debug-set! stack 0))
       ((os-macos?)
        (debug-set! stack 2000000))
@@ -24,7 +26,7 @@
 (define developer-mode?
   (equal? (cpp-get-preference "developer tool" "off") "on"))
 
-(if developer-mode?
+(if (and developer-mode? (not (equal? (scheme-dialect) "guile-d")))
     (debug-enable 'backtrace 'debug))
 
 (define (%new-read-hook sym) (noop)) ; for autocompletion
