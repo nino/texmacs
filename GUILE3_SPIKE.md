@@ -15,14 +15,19 @@ GUILE_AUTO_COMPILE=0 TEXMACS_PATH=$PWD/build-guile3/TeXmacs \
 ```
 
 Any `SCHEME_IMPL` other than `embedded18` uses the system Guile through
-pkg-config and the `GUILE_D` code path. `GUILE_AUTO_COMPILE=0` is needed for
-now: see "Compiling" below.
+pkg-config and the `GUILE_D` code path. Guile's own auto-compilation must
+stay off (`GUILE_AUTO_COMPILE=0`): TeXmacs compiles its files itself (see
+"Compiling" below).
 
-Debugging aids, with `TM_GUILE_LOAD_TRACE=1`:
+Environment variables:
 
-- every Scheme file is printed as it starts loading;
-- `kill -USR1 <pid>` prints the last form read (file and line) and a Scheme
-  backtrace, which helps with hangs.
+- `TEXMACS_GUILE_CACHE=0` turns the compiled-code cache off (everything is
+  interpreted);
+- `TEXMACS_GUILE_CACHE_TRACE=1` prints each file as it is compiled;
+- `TEXMACS_GUILE_CACHE_OPT=n` sets the optimization level (default 1);
+- `TM_GUILE_LOAD_TRACE=1` prints every Scheme file as it starts loading, and
+  makes `kill -USR1 <pid>` print the last form read (file and line) and a
+  Scheme backtrace, which helps with hangs.
 
 ## Where it stands
 
@@ -33,8 +38,10 @@ Debugging aids, with `TM_GUILE_LOAD_TRACE=1`:
   their modes are defined nowhere and nothing loads them.
 - The Guile 1.8 build still works with all the Scheme changes (same check:
   460 of 462).
-- Scheme code runs interpreted. Compiling it to `.go` files fails for some
-  modules (see below).
+- Scheme code is compiled and cached on first use; startup then takes the
+  same time as Guile 1.8 (see below). Loading every module from the cache
+  gives the same 460 of 462, and LaTeX and HTML export give the same output
+  as on 1.8.
 - Strings still cross between C++ and Scheme as Latin-1 (see To do).
 
 ## Incompatibilities found, and what was done
@@ -77,10 +84,43 @@ expands a whole form when it is loaded. That exposed:
 
 ## Compiling
 
-With `GUILE_AUTO_COMPILE=1`, Guile compiles each module to a `.go` file. Some
-modules fail to compile because macros call functions from modules loaded
-later (for example `menu-define.scm` needs `standard-color-menu` at expansion
-time). Interpreted mode works, so this is a performance task, not a blocker.
+Guile's own compiler (`GUILE_AUTO_COMPILE=1`) cannot compile TeXmacs: it
+expands a whole file before running any of it, but TeXmacs creates macros at
+run time (`tm-define-macro`, `tm-menu`, ...) and uses them further down the
+same file, and many macros read tables that earlier forms fill in.
+
+`kernel/boot/guile-cache.scm` (loaded first by `init-texmacs.scm`) replaces
+`primitive-load` and `primitive-load-path` for TeXmacs' own files:
+
+- **First load:** each form is expanded in Guile's compile-and-eval mode, which
+  runs every part as soon as it is expanded, exactly like the interpreter,
+  and also returns all of it (macro definitions included). When the file has
+  loaded, the expanded forms are compiled together and written to
+  `~/.cache/guile/ccache/3.0-*/texmacs/<path>.go`.
+- **Later loads:** the compiled file runs instead, with no expansion and no
+  interpretation.
+- **Invalidation:** a cached file is used only if it is newer than its
+  source and than every `.scm` file of TeXmacs, since a change to any macro
+  can change how other files expand. Changing one file recompiles what loads
+  (about 4 s for a full startup).
+- **Macros that do work while expanding** (filling tables, checking for external
+  tools: `converter`, `lazy-define`, `lazy-format`, `define-group`, ...) call
+  `(expansion-not-cacheable!)`. The top-level form that used them is cached
+  as source and expanded again at every load, as before.
+- **Cached files are read into memory**, not mapped: mapped constants are
+  read-only, and some TeXmacs code modifies quoted lists (crashed with
+  SIGBUS).
+- **Optimization level 1:** compiling everything takes 4 s instead of 106 s at
+  the default level 2, with no difference in startup time.
+
+Changes made for this:
+
+- `tm-define` decides at run time whether a function is new or overloaded:
+  that was decided at expansion time, which a cache would freeze.
+- `on-exit` chains the previous exit handler at run time: it embedded the
+  handler procedure in its expansion, which cannot be compiled.
+- Modules are not declarative (`user-modules-declarative?` is off), so
+  their definitions can be redefined from other modules.
 
 ## To do
 
@@ -92,7 +132,9 @@ time). Interpreted mode works, so this is a performance task, not a blocker.
   encoding) needs mapping to Unicode at the C++/Scheme boundary, and Scheme
   code that relies on byte-level string handling needs checking. Strings with
   characters above 255 currently go to C++ as UTF-8 with a warning.
-- [ ] Compile the Scheme code (fix the expansion-time dependencies above).
+- [x] Compile the Scheme code.
+- [ ] Recompile only what changed: today any change to a TeXmacs `.scm`
+  file invalidates the whole cache.
 - [ ] Exercise more of the editor: plugins, file formats, LaTeX export.
 - [ ] Clean up: the `when` from `abbrevs` overrides Guile's core `when` in every
   module, which prints a warning per module.
@@ -103,8 +145,10 @@ Full startup to the `-x` command and quit, warm font cache, Apple Silicon:
 
 | Build | Time |
 | --- | --- |
-| Guile 1.8 | 1.3 s |
-| Guile 3, interpreted | 2.3 s |
+| Guile 1.8 | 1.25 s |
+| Guile 3, interpreted (`TEXMACS_GUILE_CACHE=0`) | 2.4 s |
+| Guile 3, compiled (cached) | 1.25 s |
+| Guile 3, first start (compiles everything) | 4 s |
 
-Compiling the Scheme code should make Guile 3 faster than 1.8: in the earlier
-partial boot, compiled kernel files loaded in under a second.
+The rest of startup is no longer Scheme: loading every TeXmacs module from
+the cache takes 2 s, against 11 s while compiling them.

@@ -237,10 +237,43 @@
             ,(begin* body)
             ,(apply* 'former head)))))
 
+;; Guile 2+: whether VAR is new or overloaded is decided when the code runs,
+;; not when it is expanded, since compiled code is expanded once and then
+;; cached, and modules do not always load in the same order.  The definition
+;; is evaluated in the root module: a define inside this form would leave an
+;; unbound placeholder in the current module.
+(define (tm-define-overloaded-d var nval)
+  `(begin
+     (set! temp-module (current-module))
+     (if (ahash-ref tm-defined-table ',var)
+         (begin
+           (set! temp-value (let ((former ,var)) ,nval))
+           (set! ,var temp-value)
+           (ahash-set! tm-defined-table ',var
+                       (cons ',nval (ahash-ref tm-defined-table ',var)))
+           (ahash-set! tm-defined-module ',var
+                       (cons (module-name temp-module)
+                             (ahash-ref tm-defined-module ',var))))
+         (begin
+           ,@(if (null? cur-conds) '()
+                 `((display* "warning: conditional master routine " ',var "\n")
+                   (display* "   " ',nval "\n")))
+           (set! temp-value
+                 ,(if (null? cur-conds) nval
+                      `(let ((former (lambda args (noop)))) ,nval)))
+           (eval '(define-public ,var temp-value) texmacs-user)
+           (ahash-set! tm-defined-table ',var (list ',nval))
+           (ahash-set! tm-defined-module ',var
+                       (list (module-name temp-module)))))
+     (ahash-set! tm-defined-name ,var ',var)
+     ,@(map property-rewrite cur-props)))
+
 (define-public-macro (tm-define-overloaded head . body)
   (let* ((var (ca*r head))
          (nbody (tm-add-condition var head body))
          (nval (tm-lambda* head nbody)))
+    (if (guile-d?)
+        (tm-define-overloaded-d var nval)
     (if (ahash-ref tm-defined-table var)
         `(let ((former ,var))
            ;;(if (== (length (ahash-ref tm-defined-table ',var)) 1)
@@ -269,18 +302,14 @@
            (set! temp-value
                  (if (null? cur-conds) ,nval
                      ,(list 'let '((former (lambda args (noop)))) nval)))
-           ,@(if (guile-d?)
-                 ;; Guile 2+: a define inside this form would also leave an
-                 ;; unbound placeholder in the current module
-                 `((eval '(define-public ,var temp-value) texmacs-user))
-                 `((set-current-module texmacs-user)
-                   (define-public ,var temp-value)
-                   (set-current-module temp-module)))
+           (set-current-module texmacs-user)
+           (define-public ,var temp-value)
+           (set-current-module temp-module)
            (ahash-set! tm-defined-table ',var (list ',nval))
            (ahash-set! tm-defined-name ,var ',var)
            (ahash-set! tm-defined-module ',var
                        (list (module-name temp-module)))
-           ,@(map property-rewrite cur-props)))))
+           ,@(map property-rewrite cur-props))))))
 
 (define-public (tm-define-sub head body)
   (if (and (pair? (car body)) (keyword? (caar body)))
@@ -372,6 +401,7 @@
            (apply r args))))))
 
 (define-public-macro (lazy-define module . names)
+  (expansion-not-cacheable!)
   (receive (opts real-names) (list-break names not-define-option?)
     `(begin
        ,@(map (lambda (name) (lazy-define-one module opts name)) names))))

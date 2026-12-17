@@ -241,6 +241,7 @@
 (define lazy-input-converter-table (make-ahash-table))
 
 (tm-define-macro (lazy-input-converter module plugin)
+  (expansion-not-cacheable!)
   (lazy-input-converter-force plugin)
   (ahash-set! lazy-input-converter-table plugin module)
   '(noop))
@@ -269,6 +270,7 @@
 
 (tm-define-macro (plugin-input-converters name2 . l)
   (let ((name (if (string? name2) name2 (symbol->string name2))))
+    (expansion-not-cacheable!)
     (lazy-input-converter-force name)
     (logic-group plugin-input-converters% ,name)
     `(logic-rules ,@(plugin-input-converters-rules name l))))

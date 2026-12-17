@@ -268,6 +268,12 @@
 ; Temporary hack:
 (tm-define all-translations (make-ahash-table))
 
+(define (record-translation text)
+  ;; in developer mode, collect the menu strings while expanding
+  (when developer-mode?
+    (expansion-not-cacheable!)
+    (ahash-set! all-translations text #t)))
+
 (define (process-translate x)
   (if (or (func? x 'concat) (func? x 'verbatim) (func? x 'replace))
       `(list ',(car x) ,@(map process-translate (cdr x)))
@@ -275,38 +281,32 @@
 
 (tm-define-macro ($-> text . l)
   (:synopsis "Make pullright button")
-  (if developer-mode?
-    (ahash-set! all-translations text #t))
+  (record-translation text)
   `(cons* '-> ,text ($list ,@l)))
 
 (tm-define-macro ($=> text . l)
   (:synopsis "Make pulldown button")
-  (if developer-mode?
-    (ahash-set! all-translations text #t))
+  (record-translation text)
   `(cons* '=> ,text ($list ,@l)))
 
 (tm-define-macro ($> text . cmds)
   (:synopsis "Make button")
-  (if developer-mode?
-    (ahash-set! all-translations text #t))
+  (record-translation text)
   `(list ,text (thunk/source ,@cmds)))
 
 (tm-define-macro ($check text check pred?)
   (:synopsis "Make check")
-  (if developer-mode?
-    (ahash-set! all-translations text #t))
+  (record-translation text)
   `(list 'check ,text ,check (lambda () ,pred?)))
 
 (tm-define-macro ($shortcut* text sh)
   (:synopsis "Make shortcut")
-  (if developer-mode?
-    (ahash-set! all-translations text #t))
+  (record-translation text)
   `(list 'shortcut ,text ,sh))
 
 (tm-define-macro ($balloon text balloon)
   (:synopsis "Make balloon")
-  (if developer-mode?
-    (ahash-set! all-translations text #t))
+  (record-translation text)
   `(list 'balloon ,text ,balloon))
 
 (tm-define-macro ($concat-text . l)
@@ -319,8 +319,7 @@
 
 (tm-define-macro ($replace-text str . x)
   (:synopsis "Make text to be translated with arguments")
-  (if developer-mode?
-      (ahash-set! all-translations (car x) #t))
+  (record-translation (car x))
   `(quote (replace ,str ,@x)))
 
 (tm-define-macro ($icon name)
@@ -339,8 +338,7 @@
 
 (tm-define-macro ($menu-text text)
   (:synopsis "Make text")
-  (if developer-mode?
-    (ahash-set! all-translations text #t))
+  (record-translation text)
   `(list 'text ,(process-translate text)))
 
 (tm-define-macro ($menu-invisible text)

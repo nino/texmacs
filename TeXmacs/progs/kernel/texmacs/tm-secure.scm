@@ -19,6 +19,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define-public-macro (define-secure-symbols . l)
+  (expansion-not-cacheable!)
   (for-each (lambda (x) (property-set! x :secure #t '())) l)
   '(noop))
 

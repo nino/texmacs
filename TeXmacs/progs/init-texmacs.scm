@@ -21,6 +21,11 @@
        (debug-set! stack 1000000)))
 
 (define boot-start (texmacs-time))
+
+;; Guile 2+: cache compiled versions of the Scheme files
+(if (equal? (scheme-dialect) "guile-d")
+    (primitive-load (url-concretize
+                     "$TEXMACS_PATH/progs/kernel/boot/guile-cache.scm")))
 (define remote-client-list (list))
 
 (define developer-mode?

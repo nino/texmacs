@@ -32,6 +32,7 @@
   (ahash-ref group-resolve-table which))
 
 (tm-define-macro (define-group group . l)
+  (expansion-not-cacheable!)
   (set! group-resolve-table (make-ahash-table))
   (with old (ahash-ref group-table group)
     (if old

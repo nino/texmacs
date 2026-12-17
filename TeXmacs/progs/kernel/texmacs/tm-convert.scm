@@ -21,6 +21,7 @@
 (define lazy-format-todo '())
 
 (define-public-macro (lazy-format module . ignored)
+  (expansion-not-cacheable!)
   (set! lazy-format-todo (cons module lazy-format-todo))
   '(noop))
 
@@ -106,6 +107,8 @@
   "Declare a converter between @from@ and @to* according to @options"
   (let* ((from (if (string? from*) from* (symbol->string from*)))
          (to (if (string? to*) to* (symbol->string to*))))
+    ;; checks for external tools (:require) and fills the tables now
+    (expansion-not-cacheable!)
     (set! converter-distance (make-ahash-table))
     (set! converter-path (make-ahash-table))
 ;; NEW if (:required) clause present but not fulfilled do nothing

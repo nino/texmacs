@@ -21,6 +21,10 @@
 (define (guile-c?) (equal? (scheme-dialect) "guile-c"))
 (define (guile-d?) (equal? (scheme-dialect) "guile-d"))
 (define (guile-b-c?) (or (guile-b?) (guile-c?)))
+;; Macros that do work while expanding call this, so that Guile 2+ does not
+;; cache their expansion (see guile-cache.scm)
+(define (expansion-not-cacheable!)
+  (if (guile-d?) (tm-cache-expansion-not-cacheable!)))
 ;; Guile 2+ does not keep the source of closures, which TeXmacs reads to find
 ;; menu balloons, shortcuts and check marks.  thunk/source makes a thunk that
 ;; remembers its source; procedure-source falls back to it.
@@ -91,7 +95,8 @@
   `(begin ,@cmd))
 
 (define-macro (on-exit . cmd)
-  `(set! quit-TeXmacs-scheme (lambda () ,@cmd (,quit-TeXmacs-scheme))))
+  `(let ((previous quit-TeXmacs-scheme))
+     (set! quit-TeXmacs-scheme (lambda () ,@cmd (previous)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Module switching
