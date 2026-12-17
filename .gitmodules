@@ -1,0 +1,4 @@
+[submodule "tm-guile188"]
+	path = tm-guile188
+	url = git@github.com:nino/guile-texmacs.git
+	branch = main
