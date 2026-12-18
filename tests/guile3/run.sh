@@ -12,6 +12,7 @@
 #   OUT                 results and settings (default: a new temporary folder)
 #   TIMEOUT             seconds before a run is stopped (default: 300)
 #   SHOW=1              open a real window instead of running offscreen
+#   QUIT=0              let the script quit TeXmacs itself (no -q)
 #   LOOK                look and feel to run with (such as macos; default: none)
 #
 # TeXmacs runs with its own empty home, cache and GnuPG folder in $OUT, so it
@@ -30,6 +31,7 @@ to=$(command -v timeout || command -v gtimeout)
 
 run () { # version
   local b=$BUILD3; [[ $1 == 1.8 ]] && b=$BUILD18
+  local q=-q; [[ $QUIT == 0 ]] && q=
   local d=$OUT/$1; mkdir -p $d/home $d/cache $d/files; mkdir -p -m 700 $d/gnupg
   [[ -n $LOOK ]] && mkdir -p $d/home/system &&
     print -r -- "(\"look and feel\" \"$LOOK\")" > $d/home/system/preferences.scm
@@ -40,7 +42,7 @@ run () { # version
     [[ -z $SHOW ]] && export QT_QPA_PLATFORM=offscreen
     rm -rf $d/files/*(N)
     ${to:+$to} ${to:+${TIMEOUT:-300}} $b/TeXmacs.app/Contents/MacOS/TeXmacs \
-      -x "(load \"$script\")" -q > $d/$name.out 2> $d/$name.err )
+      -x "(load \"$script\")" ${q:+$q} > $d/$name.out 2> $d/$name.err )
   local rc=$?
   # The tests write to stderr. Leave out startup messages and module warnings,
   # and use the same names for the folders of both versions.

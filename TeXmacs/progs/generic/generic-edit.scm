@@ -786,25 +786,30 @@
   ;; Remove the text between the cursor and the position where 'move'
   ;; takes it, as long as both lie in the same string.  When the move
   ;; leaves the string (at a tag, or at the start or end of a paragraph),
-  ;; remove up to the edge of the string instead, or, at the edge, one
-  ;; character with the ordinary backspace or delete.
+  ;; remove up to the edge of the string instead, and at the edge remove
+  ;; one character with the ordinary backspace or delete.  When the move
+  ;; does nothing inside a string (line moves do nothing until the
+  ;; document has been typeset again), remove nothing.
   (if (with-any-selection?)
       (kbd-remove (focus-tree) forwards?)
       (let* ((p (cursor-path))
              (q (begin (move) (cursor-path)))
              (s (path->tree (cDr p)))
-             (n (if (tree-atomic? s) (string-length (tree->string s)) 0))
+             (text? (tree-atomic? s))
+             (n (if text? (string-length (tree->string s)) 0))
              (edge (rcons (cDr p) (if forwards? n 0)))
-             (r (cond ((== (cDr q) (cDr p)) q)
-                      ((and (tree-atomic? s) (!= p edge)) edge)
+             (r (cond ((not text?) #f)
+                      ((== q p) #f)
+                      ((== (cDr q) (cDr p)) q)
+                      ((!= p edge) edge)
                       (else #f))))
         (go-to p)
-        (if (and r (!= r p))
-            (begin
-              (if forwards? (selection-set p r) (selection-set r p))
-              (clipboard-cut "nowhere")
-              (clipboard-clear "nowhere"))
-            (kbd-remove (focus-tree) forwards?)))))
+        (cond (r
+               (if forwards? (selection-set p r) (selection-set r p))
+               (clipboard-cut "nowhere")
+               (clipboard-clear "nowhere"))
+              ((or (not text?) (== p edge))
+               (kbd-remove (focus-tree) forwards?))))))
 
 (tm-define (kbd-remove-word forwards?)
   (:synopsis "Remove the word before (or after) the cursor")

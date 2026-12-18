@@ -1,5 +1,5 @@
 ;; Word and line deletion keys of the Mac OS look and feel.
-;; Run with LOOK=macos tests/guile3/run.sh 3 keys
+;; Run with LOOK=macos QUIT=0 tests/guile3/run.sh 3 keys
 (define (say . l) (for-each (lambda (x) (display x (current-error-port))) l) (newline (current-error-port)))
 (define (doc) (tree->stree (buffer-tree)))
 (define (at . l) (append (tree->path (buffer-tree)) l))
@@ -34,14 +34,9 @@
     ;; a selection is removed as with backspace
     (reset!) (insert "abc def") (selection-set (at 0 1) (at 0 3))
     (press "A-backspace") (check "selection" '(document "a def"))
-    ;; command-backspace and command-delete remove up to the line's ends
-    (reset!) (insert "first line") (insert-return) (insert "second line")
-    (update-current-buffer)
-    (press "M-left") (say "INFO cmd-left moves to " (cursor-path))
-    (go-to (at 1 11))
-    (press "M-backspace") (check "line start" '(document "first line" ""))
-    (reset!) (insert "abc def") (update-current-buffer) (go-to (at 0 3))
-    (press "M-delete") (check "line end" '(document "abc"))
+    ;; before typesetting, a line key removes nothing (rather than guess)
+    (reset!) (insert "abc")
+    (press "M-backspace") (check "line untypeset" '(document "abc"))
     ;; in math
     (reset!) (make 'math) (insert "abc+def")
     (press "A-backspace") (say "INFO math " (doc))
@@ -53,3 +48,24 @@
     (say "INFO kill-paragraph shortcut "
          (kbd-find-inv-binding '(kill-paragraph))))
   (lambda (k . a) (say "TEST-ERROR " k " " a)))
+
+;; Line moves only work once the document has been typeset, which happens
+;; between events, so these tests run from the event loop.  Run with QUIT=0:
+;; the last one quits.
+(define (line-tests-2)
+  (catch #t
+    (lambda ()
+      (press "M-backspace") (check "line start" '(document "first line" ""))
+      (press "M-backspace") (check "line join" '(document "first line")))
+    (lambda (k . a) (say "TEST-ERROR " k " " a)))
+  (reset!) (insert "abc def") (go-to (at 0 3))
+  (delayed (:idle 100) (line-tests-3)))
+(define (line-tests-3)
+  (catch #t
+    (lambda ()
+      (press "M-delete") (check "line end" '(document "abc")))
+    (lambda (k . a) (say "TEST-ERROR " k " " a)))
+  (say "DONE")
+  (quit-TeXmacs))
+(reset!) (insert "first line") (insert-return) (insert "second line")
+(delayed (:idle 100) (line-tests-2))
