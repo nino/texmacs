@@ -17,6 +17,7 @@
 #if defined(HAS_INT_CHARCONV) || defined(HAS_FLOAT_CHARCONV)
 #include <charconv>
 #endif
+#include <limits>
 
 /******************************************************************************
 * Low level routines and constructors
@@ -224,38 +225,35 @@ as_bool (string s) {
   return (s == "true" || s == "#t");
 }
 
-int
-as_int (string s) {
-  int i=0, n=N(s), val=0;
+// Read the decimal number at the start of s. Numbers too large for the
+// type saturate at its limits instead of overflowing, which is undefined.
+template<typename T> static T
+as_integer (string s) {
+  int i=0, n=N(s);
   if (n==0) return 0;
-  if (s[0]=='-') i++;
-  while (i<n) {
-    if (s[i]<'0') break;
-    if (s[i]>'9') break;
-    val *= 10;
-    val += (int) (s[i]-'0');
-    i++;
+  bool neg= (s[0]=='-');
+  if (neg) i++;
+  T limit= std::numeric_limits<T>::max ();
+  T val= 0;
+  for (; i<n && s[i]>='0' && s[i]<='9'; i++) {
+    T digit= (T) (s[i]-'0');
+    if (val > (limit - digit) / 10) {
+      if (neg) return std::numeric_limits<T>::min ();
+      return limit;
+    }
+    val= 10*val + digit;
   }
-  if (s[0]=='-') val=-val;
-  return val;
+  return neg? -val: val;
 }
 
+int
+as_int (string s) {
+  return as_integer<int> (s);
+}
 
 long int
 as_long_int (string s) {
-  int i=0, n=N(s);
-  long int val=0;
-  if (n==0) return 0;
-  if (s[0]=='-') i++;
-  while (i<n) {
-    if (s[i]<'0') break;
-    if (s[i]>'9') break;
-    val *= 10;
-    val += (int) (s[i]-'0');
-    i++;
-  }
-  if (s[0]=='-') val=-val;
-  return val;
+  return as_integer<long int> (s);
 }
 
 double
