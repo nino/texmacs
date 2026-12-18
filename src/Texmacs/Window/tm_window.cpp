@@ -17,6 +17,7 @@
 #include "iterator.hpp"
 #include "boot.hpp"
 #include "drd_std.hpp"
+#include "analyze.hpp"
 
 int geometry_w= 800, geometry_h= 600;
 int geometry_x= 0  , geometry_y= 0;
@@ -127,6 +128,29 @@ get_preferred_size (string name, SI& ww, SI& hh) {
     //cout << "Size " << name << ": " << w << ", " << h << "\n";
   }
 }
+
+#ifndef QTTEXMACS
+// Fallback for GUIs that cannot save the native geometry of a window:
+// keep the size and position, as "w,h,x,y" in pixels.
+string
+get_window_geometry_state (widget win) {
+  SI w, h, x, y;
+  get_size (win, w, h);
+  get_position (win, x, y);
+  return as_string (w/PIXEL) * "," * as_string (h/PIXEL) * "," *
+         as_string (x/PIXEL) * "," * as_string (y/PIXEL);
+}
+
+void
+set_window_geometry_state (widget win, string state) {
+  array<string> a= tokenize (state, ",");
+  if (N(a) != 4) return;
+  for (int i=0; i<4; i++)
+    if (!is_int (a[i])) return;
+  set_size (win, as_int (a[0]) * PIXEL, as_int (a[1]) * PIXEL);
+  set_position (win, as_int (a[2]) * PIXEL, as_int (a[3]) * PIXEL);
+}
+#endif
 
 /******************************************************************************
 * Meta editor constructor and destructor

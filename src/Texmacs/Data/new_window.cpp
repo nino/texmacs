@@ -19,6 +19,24 @@
 #include "new_document.hpp"
 
 /******************************************************************************
+* Geometry of windows, so that it can be restored in a later session
+******************************************************************************/
+
+string
+window_get_geometry_state (url win) {
+  tm_window w= concrete_window (win);
+  if (w == NULL) return "";
+  return get_window_geometry_state (w->win);
+}
+
+void
+window_set_geometry_state (url win, string state) {
+  tm_window w= concrete_window (win);
+  if (w == NULL) return;
+  set_window_geometry_state (w->win, state);
+}
+
+/******************************************************************************
 * Manage global list of windows
 ******************************************************************************/
 
