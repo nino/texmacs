@@ -10,14 +10,27 @@ brew install guile
 cmake -S . -B build-guile3 -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/opt/homebrew/opt/qt -DSCHEME_IMPL=guile3
 cmake --build build-guile3 -j16
-GUILE_AUTO_COMPILE=0 TEXMACS_PATH=$PWD/build-guile3/TeXmacs \
+TEXMACS_PATH=$PWD/build-guile3/TeXmacs \
   build-guile3/TeXmacs.app/Contents/MacOS/TeXmacs
 ```
 
 Any `SCHEME_IMPL` other than `embedded18` uses the system Guile through
-pkg-config and the `GUILE_D` code path. Guile's own auto-compilation must
-stay off (`GUILE_AUTO_COMPILE=0`): TeXmacs compiles its files itself (see
+pkg-config and the `GUILE_D` code path. TeXmacs turns Guile's own
+auto-compilation off when it starts Guile, as it compiles its files itself (see
 "Compiling" below).
+
+To make an app that runs without Homebrew:
+
+```bash
+packages/macos/make-app.sh build-guile3 build-guile3/distr/TeXmacs.app
+```
+
+It contains Qt, libguile and the libraries they need, and Guile's own Scheme files
+with their compiled versions in `share/guile`, next to `share/TeXmacs`. If
+TeXmacs finds them there, it points Guile to them while Guile boots
+(`GUILE_SYSTEM_PATH`, `GUILE_SYSTEM_COMPILED_PATH`), and then puts the environment
+back, so that a Guile session still uses your own Guile. The app is signed for
+this Mac only, and needs about the same macOS version as Homebrew's libraries.
 
 Environment variables:
 
@@ -54,7 +67,8 @@ tests/guile3/run.sh compare encoding   # on both, and shows the differences
 No window opens (`SHOW=1` opens one), and each run uses its own empty settings,
 cache and GnuPG folder, so yours are not touched. Stand-ins for `security`,
 `lp`, `lpr` and `open` keep the tests away from your keychain and printers. `BUILD18` and `BUILD3` select
-other build folders; the other options are at the top of the script.
+other build folders, or a folder with a packaged app. `NO_HOMEBREW=1` keeps the
+Guile 3 run from reading anything of Homebrew; the other options are at the top of the script.
 Expected differences: `object` in `encoding`, which only comes from how `write`
 escapes characters, and three lines in `bytes` (see "Strings"). All the other
 tests give the same results on both versions.
@@ -135,10 +149,12 @@ same file, and many macros read tables that earlier forms fill in.
   `~/.cache/guile/ccache/3.0-*/texmacs/<path>.go`.
 - **Later loads:** the compiled file runs instead, with no expansion and no
   interpretation.
-- **Invalidation:** a cached file is used only if it is newer than its
-  source and than every `.scm` file of TeXmacs, since a change to any macro
-  can change how other files expand. Changing one file recompiles what loads
-  (about 4 s for a full startup).
+- **Invalidation:** a cached file is used only if it is newer than its source, and
+  if no `.scm` file of TeXmacs (and not Guile itself) has changed since, as a
+  change to any macro can change how other files expand. A `signature` file in the
+  cache records their number, sizes and times. Times alone were not enough: a newly
+  installed app can be older than the cache of the previous one. Changing one
+  file recompiles what loads (about 4 s for a full startup).
 - **Macros that do work while expanding** (filling tables, checking for external
   tools: `converter`, `lazy-define`, `lazy-format`, `define-group`, ...) call
   `(expansion-not-cacheable!)`. The top-level form that used them is cached
@@ -198,9 +214,7 @@ them).
 - [ ] Recompile only what changed: today any change to a TeXmacs `.scm`
   file invalidates the whole cache.
 - [x] Plugins, sessions, GnuPG, wallet, printing and PDF export.
-- [ ] Installable Mac app: `packages/macos` only knows about Guile 1.8. The app
-  has to contain libguile, Guile's own Scheme files and their compiled versions,
-  and set `GUILE_AUTO_COMPILE=0` itself.
+- [x] Installable Mac app (`packages/macos/make-app.sh`).
 - [ ] Longer editing sessions, the client/server mode, other file formats.
 - [ ] Drop Guile 1.8: the `tm-guile188` submodule, the code only it needs, and
   the `SCHEME_IMPL` switch.

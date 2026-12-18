@@ -14,6 +14,10 @@
   //       (probably name clashes with Windows headers)
   //#include "tree.hpp"
 #endif
+#include <string>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
   //#include "Glue/glue.hpp"
 
 #include "guile_tm.hpp"
@@ -29,10 +33,48 @@ bool scm_busy= false;
 
 #if (defined(GUILE_C) || defined(GUILE_D))
 static void (*old_call_back) (int, char**)= NULL;
+
+#ifdef GUILE_D
+// Guile reads these variables while it boots.  They are put back afterwards,
+// so that a Guile started from TeXmacs (a session, say) does not get them.
+static const char* guile_vars[]= {
+  "GUILE_AUTO_COMPILE", "GUILE_SYSTEM_PATH", "GUILE_SYSTEM_COMPILED_PATH" };
+static const int nr_guile_vars= 3;
+static char* saved_guile_vars[nr_guile_vars];
+
+static void
+set_guile_vars () {
+  for (int i=0; i<nr_guile_vars; i++) {
+    char* val= getenv (guile_vars[i]);
+    saved_guile_vars[i]= val == NULL? NULL: strdup (val);
+  }
+  // TeXmacs compiles its files itself (see guile-cache.scm)
+  setenv ("GUILE_AUTO_COMPILE", "0", 1);
+  // A packaged TeXmacs has Guile's own Scheme files next to its own
+  char* tmpath= getenv ("TEXMACS_PATH");
+  if (tmpath == NULL) return;
+  std::string dir= std::string (tmpath) + "/../guile";
+  if (access ((dir + "/scheme/ice-9/boot-9.scm").c_str (), R_OK) != 0) return;
+  setenv ("GUILE_SYSTEM_PATH", (dir + "/scheme").c_str (), 1);
+  setenv ("GUILE_SYSTEM_COMPILED_PATH", (dir + "/compiled").c_str (), 1);
+}
+
+static void
+restore_guile_vars () {
+  for (int i=0; i<nr_guile_vars; i++)
+    if (saved_guile_vars[i] == NULL) unsetenv (guile_vars[i]);
+    else {
+      setenv (guile_vars[i], saved_guile_vars[i], 1);
+      free (saved_guile_vars[i]);
+    }
+}
+#endif
+
 static void
 new_call_back (void *closure, int argc, char** argv) {
   (void) closure;
 #ifdef GUILE_D
+  restore_guile_vars ();
   // Guile 2+ runs finalizers on a separate thread by default.  Smob free
   // functions call tm_delete, and TeXmacs' allocator is not thread-safe,
   // so run finalizers on the main thread instead (see TeXmacs_call_scm).
@@ -83,6 +125,9 @@ start_scheme (int argc, char** argv, void (*call_back) (int, char**)) {
   guile_argv = argv;
 #if (defined(GUILE_C) || defined(GUILE_D))
   old_call_back= call_back;
+#ifdef GUILE_D
+  set_guile_vars ();
+#endif
   scm_boot_guile (argc, argv, new_call_back, 0);
 #else
 #ifdef DOTS_OK
