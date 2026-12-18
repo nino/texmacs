@@ -51,8 +51,12 @@ new_call_back (void *closure, int argc, char** argv) {
 char*
 tm_scm_to_latin1_stringn (SCM s, size_t* len) {
   size_t n= scm_c_string_length (s);
-  for (size_t i= 0; i < n; i++)
-    if (SCM_CHAR (scm_c_string_ref (s, i)) > 255) {
+  // Not scm_to_latin1_stringn: it stops at the first zero byte.
+  char* r= (char*) scm_malloc (n + 1);
+  for (size_t i= 0; i < n; i++) {
+    scm_t_wchar c= SCM_CHAR (scm_c_string_ref (s, i));
+    if (c > 255) {
+      free (r);
       static int reported= 0;
       if (reported++ < 5) {
         SCM port= scm_current_error_port ();
@@ -62,7 +66,11 @@ tm_scm_to_latin1_stringn (SCM s, size_t* len) {
       }
       return scm_to_utf8_stringn (s, len);
     }
-  return scm_to_latin1_stringn (s, len);
+    r[i]= (char) c;
+  }
+  r[n]= '\0';
+  *len= n;
+  return r;
 }
 #endif
 
