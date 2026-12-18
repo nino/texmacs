@@ -233,13 +233,26 @@
 (tm-define (buffers-modified?)
   (list-or (map buffer-modified? (buffer-list))))
 
+(define (user-confirm-close-unsaved buf close)
+  ;; Ask what to do with the unsaved buffer BUF before calling CLOSE.
+  ;; "Save" saves BUF and closes it once the save has succeeded,
+  ;; "Delete" closes it without saving, Cancel keeps it open.
+  (let ((save-label (translate "save"))
+        (delete-label (translate "delete")))
+    (user-ask (list "Save changes to this document before closing?"
+                    "question" save-label delete-label)
+      (lambda (answ)
+        (cond ((== answ save-label)
+               (save-buffer buf (lambda (name) (close))))
+              ((== answ delete-label)
+               (close)))))))
+
 (tm-define (safely-kill-buffer)
   (cond ((buffer-embedded? (current-buffer))
          (alt-windows-delete (alt-window-search (current-buffer))))
         ((buffer-modified? (current-buffer))
-         (user-confirm "The document has not been saved. Really close it?" #f  
-           (lambda (answ)
-             (when answ (buffer-close (current-buffer))))))
+         (user-confirm-close-unsaved (current-buffer)
+           (lambda () (buffer-close (current-buffer)))))
         (else (buffer-close (current-buffer)))))
 
 (define (do-kill-window)
@@ -263,15 +276,12 @@
          (safely-quit-TeXmacs))
         ((nnull? opt-name)
          (if (buffer-modified? (window->buffer (car opt-name)))
-             (user-confirm
-                 "The document has not been saved. Really close it?" #f
-               (lambda (answ)
-                 (when answ (do-kill-window* (car opt-name)))))
+             (user-confirm-close-unsaved (window->buffer (car opt-name))
+               (lambda () (do-kill-window* (car opt-name))))
              (do-kill-window* (car opt-name))))
         ((buffer-modified? (current-buffer))
-         (user-confirm "The document has not been saved. Really close it?" #f
-           (lambda (answ)
-             (when answ (do-kill-window)))))
+         (user-confirm-close-unsaved (current-buffer)
+           (lambda () (do-kill-window))))
         (else (do-kill-window))))
 
 (tm-define (safely-quit-TeXmacs)

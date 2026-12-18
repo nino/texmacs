@@ -162,7 +162,11 @@
   (cond ((in? :update opts)
          (update-buffer name))
         ((in? :commit opts)
-         (commit-buffer name))))
+         (commit-buffer name)))
+  ;; A procedure among the options is called with the saved buffer's name
+  ;; once the save has succeeded (or was not needed).
+  (for (opt opts)
+    (when (procedure? opt) (opt name))))
 
 (define (save-buffer-save name opts)
   ;;(display* "save-buffer-save " name "\n")
