@@ -84,6 +84,10 @@ string_to_scheme_tree (string s, int& i) {
         
       case ';':
         while ((i<N(s)) && (s[i]!='\n')) i++;
+        // A comment that runs to the end of the input: stop here, or the
+        // loop's i++ steps past the end and "(;" made the caller loop
+        // forever.
+        if (i == N(s)) return "";
         break;
         
       default:

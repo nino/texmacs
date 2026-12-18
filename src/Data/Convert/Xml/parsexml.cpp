@@ -440,6 +440,7 @@ xml_html_parser::parse_misc () {
   tree t= tuple ("misc");
   while (true) {
     skip_space ();
+    if (!s) break; // unterminated "<!...": used to loop forever
     if (test (s, ">")) { s += 1; break; }
     string r;
     while (s) {
