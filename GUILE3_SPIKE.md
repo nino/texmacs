@@ -44,6 +44,7 @@ tests/guile3/run.sh compare encoding   # on both, and shows the differences
 - `encoding`: non-ASCII text, export, file names and shell commands;
 - `editing`: edits a document, expands the menus, exports to LaTeX and HTML;
 - `bytes`: what Guile's character functions do with bytes 128-255.
+- `keys`: the Mac OS word and line deletion keys (run with `LOOK=macos`).
 
 No window opens (`SHOW=1` opens one), and each run uses its own empty settings,
 cache and GnuPG folder, so yours are not touched. `BUILD18` and `BUILD3` select

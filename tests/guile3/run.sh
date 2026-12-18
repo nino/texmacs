@@ -12,6 +12,7 @@
 #   OUT                 results and settings (default: a new temporary folder)
 #   TIMEOUT             seconds before a run is stopped (default: 300)
 #   SHOW=1              open a real window instead of running offscreen
+#   LOOK                look and feel to run with (such as macos; default: none)
 #
 # TeXmacs runs with its own empty home, cache and GnuPG folder in $OUT, so it
 # does not touch your settings or keys.
@@ -30,6 +31,8 @@ to=$(command -v timeout || command -v gtimeout)
 run () { # version
   local b=$BUILD3; [[ $1 == 1.8 ]] && b=$BUILD18
   local d=$OUT/$1; mkdir -p $d/home $d/cache $d/files; mkdir -p -m 700 $d/gnupg
+  [[ -n $LOOK ]] && mkdir -p $d/home/system &&
+    print -r -- "(\"look and feel\" \"$LOOK\")" > $d/home/system/preferences.scm
   ( export TEXMACS_HOME_PATH=$d/home XDG_CACHE_HOME=$d/cache GNUPGHOME=$d/gnupg
     export TEXMACS_PATH=${PROGS:-$b/TeXmacs} ENC_DIR=$d/files TEST_DIR=$d/files
     export GUILE_AUTO_COMPILE=0

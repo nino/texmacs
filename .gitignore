@@ -5,6 +5,7 @@
 *.pyc
 bin/
 build
+build-guile3/
 .kdev4
 *.kdev4
 *.py[cod]
