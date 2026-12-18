@@ -782,6 +782,44 @@
   (selection-set-end)
   (clipboard-cut "primary"))
 
+(define (kbd-remove-until move forwards?)
+  ;; Remove the text between the cursor and the position where 'move'
+  ;; takes it, as long as both lie in the same string.  When the move
+  ;; leaves the string (at a tag, or at the start or end of a paragraph),
+  ;; remove up to the edge of the string instead, and at the edge remove
+  ;; one character with the ordinary backspace or delete.  When the move
+  ;; does nothing inside a string (line moves do nothing until the
+  ;; document has been typeset again), remove nothing.
+  (if (with-any-selection?)
+      (kbd-remove (focus-tree) forwards?)
+      (let* ((p (cursor-path))
+             (q (begin (move) (cursor-path)))
+             (s (path->tree (cDr p)))
+             (text? (tree-atomic? s))
+             (n (if text? (string-length (tree->string s)) 0))
+             (edge (rcons (cDr p) (if forwards? n 0)))
+             (r (cond ((not text?) #f)
+                      ((== q p) #f)
+                      ((== (cDr q) (cDr p)) q)
+                      ((!= p edge) edge)
+                      (else #f))))
+        (go-to p)
+        (cond (r
+               (if forwards? (selection-set p r) (selection-set r p))
+               (clipboard-cut "nowhere")
+               (clipboard-clear "nowhere"))
+              ((or (not text?) (== p edge))
+               (kbd-remove (focus-tree) forwards?))))))
+
+(tm-define (kbd-remove-word forwards?)
+  (:synopsis "Remove the word before (or after) the cursor")
+  (kbd-remove-until (if forwards? go-to-next-word go-to-previous-word)
+                    forwards?))
+
+(tm-define (kbd-remove-line forwards?)
+  (:synopsis "Remove the text up to the start (or end) of the line")
+  (kbd-remove-until (if forwards? kbd-end-line kbd-start-line) forwards?))
+
 (tm-define (yank-paragraph)
   (selection-set-start)
   (go-end-paragraph)

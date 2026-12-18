@@ -53,7 +53,9 @@
 (if (guile-d?)
     (let ()
       (define (case-map f)
-        (lambda (s . range) (string-map f (apply substring s range))))
+        (lambda (s . range)
+          ;; Guile 3's substring needs a start index
+          (string-map f (if (null? range) s (apply substring s range)))))
       (define (case-map! f)
         (lambda (s . range)
           (let ((start (if (pair? range) (car range) 0))

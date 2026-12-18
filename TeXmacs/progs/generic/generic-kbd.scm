@@ -636,6 +636,17 @@
   ("macos S-right" (kbd-select kbd-end-line))
   ("macos S-up" (kbd-select go-start))
   ("macos S-down" (kbd-select go-end))
+  ("macos backspace" (kbd-remove-line #f))
+  ("macos delete" (kbd-remove-line #t))
+
+  ;; option-backspace and option-delete remove a word, as elsewhere on
+  ;; Mac OS; the structured removal they replace ("structured:cmd backspace")
+  ;; moves to escape option-backspace (escape stands for option, so this
+  ;; is the key "A-A-backspace")
+  ("A-backspace" (kbd-remove-word #f))
+  ("A-delete" (kbd-remove-word #t))
+  ("A-A-backspace" (remove-structure-upwards))
+  ("A-A-delete" (remove-structure-upwards))
 
   ("search macos g" (search-next-match #t))
   ("search macos G" (search-next-match #f))
