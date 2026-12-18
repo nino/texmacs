@@ -38,11 +38,12 @@ Environment variables:
   their modes are defined nowhere and nothing loads them.
 - The Guile 1.8 build still works with all the Scheme changes (same check:
   460 of 462).
-- Scheme code is compiled and cached on first use; startup then takes the
-  same time as Guile 1.8 (see below). Loading every module from the cache
+- Scheme code is compiled and cached on first use; startup is then
+  slightly faster than Guile 1.8 (see below). Loading every module from the cache
   gives the same 460 of 462, and LaTeX and HTML export give the same output
   as on 1.8.
-- Strings still cross between C++ and Scheme as Latin-1 (see To do).
+- Non-ASCII text, file names, menus and shell commands behave as on 1.8 (see
+  "Strings" below).
 
 ## Incompatibilities found, and what was done
 
@@ -51,7 +52,10 @@ Environment variables:
 | `scm_internal_lazy_catch` | removed; lazy mode aborts | pre-unwind handler via `scm_c_with_throw_handler` |
 | `scm_long2num`, `scm_num2long`, `scm_sizet` | removed | `scm_from_long`, `scm_to_long`, `size_t` |
 | finalizers run on the main thread | run on a separate thread | disabled; run from `call_scheme`, since TeXmacs' allocator is not thread-safe (crashed in `tree::tree`) |
-| strings are bytes | strings are Unicode | convert as Latin-1 to keep bytes 1:1 |
+| strings are bytes | strings are Unicode | convert as Latin-1 to keep bytes 1:1 (see "Strings") |
+| system calls take strings as bytes | encoded with the locale (UTF-8), so non-ASCII file names came out encoded twice | Latin-1 `LC_CTYPE` and standard ports |
+| case conversion leaves bytes 128-255 alone | changes them as Latin-1 letters, which breaks UTF-8 text | ASCII-only versions in `boot.scm` |
+| `read-line`, `pretty-print` in the core | in `(ice-9 rdelim)`, `(ice-9 pretty-print)` | added to the root module |
 | source files read as bytes | read as UTF-8 | Latin-1 reader installed from `%load-hook` for every load |
 | `(debug-enable 'debug)`, `(debug-set! stack N)` | options gone | skipped on `guile-d` |
 | definitions inside `(if ...)` | local to the `if` | made top level, or `module-define!` |
@@ -122,16 +126,42 @@ Changes made for this:
 - Modules are not declarative (`user-modules-declarative?` is off), so
   their definitions can be redefined from other modules.
 
+## Strings
+
+TeXmacs strings are byte strings, and which encoding the bytes are in depends
+on where they come from:
+
+- document text is in TeXmacs' own encoding: Cork (T1) bytes, with everything
+  else written as `<#4E2D>` or `<alpha>`;
+- file names, translations and other interface text are UTF-8;
+- Scheme code converts between the two itself (`utf8->cork`, `cork->utf8`),
+  and positions in strings (cursor paths, `substring`) count bytes.
+
+Nothing in a C++ `string` says which kind it is, so decoding strings as UTF-8 on
+the way into Scheme would be wrong for document text: a Cork `é` is a lone
+byte (0xE9), and some Cork byte pairs are also valid UTF-8 characters. Positions
+would no longer match C++ either. Real Unicode strings would need TeXmacs
+itself to move off Cork, in C++ and in the document format code.
+
+So Scheme strings hold one character per byte (Latin-1), as in Guile 1.8, and
+Guile's own conversions are made byte for byte as well: Latin-1 `LC_CTYPE`,
+ports and source files. Only file ports are switched to Latin-1, since string
+ports keep their text as UTF-8 internally. Checked against 1.8 with the same
+test on both builds: Cork conversion, LaTeX/HTML/verbatim export, regexps,
+case conversion, non-ASCII file names (TeXmacs and Guile functions),
+directory listings, environment, shell commands, and translations. In the
+GUI: typing accented and Chinese text, saving and reopening a file with a
+non-ASCII name, the Recent menu, and a French interface.
+
+Known differences: case-insensitive regexps on non-ASCII bytes work (1.8
+raised an error), and `write` shows more bytes as `\xNN` (1.8's reader accepts
+them).
+
 ## To do
 
-- [ ] Make TeXmacs strings proper UTF-8 when they cross into Scheme. The
-  spike converts them as Latin-1 and reads `.scm` files as Latin-1, so bytes
-  survive unchanged, which means Guile sees each byte of a multi-byte
-  character as a separate character (wrong `string-length`, `string-ref`,
-  regexps, case folding). TeXmacs' internal encoding (Cork / its own byte
-  encoding) needs mapping to Unicode at the C++/Scheme boundary, and Scheme
-  code that relies on byte-level string handling needs checking. Strings with
-  characters above 255 currently go to C++ as UTF-8 with a warning.
+- [x] Strings: same behavior as Guile 1.8 for non-ASCII text.
+- [ ] Unicode strings throughout TeXmacs, if wanted: a separate project, not
+  part of moving to Guile 3 (see "Strings").
 - [x] Compile the Scheme code.
 - [ ] Recompile only what changed: today any change to a TeXmacs `.scm`
   file invalidates the whole cache.
@@ -145,9 +175,9 @@ Full startup to the `-x` command and quit, warm font cache, Apple Silicon:
 
 | Build | Time |
 | --- | --- |
-| Guile 1.8 | 1.25 s |
-| Guile 3, interpreted (`TEXMACS_GUILE_CACHE=0`) | 2.4 s |
-| Guile 3, compiled (cached) | 1.25 s |
+| Guile 1.8 | 1.3 s |
+| Guile 3, interpreted (`TEXMACS_GUILE_CACHE=0`) | 2.1 s |
+| Guile 3, compiled (cached) | 1.0 s |
 | Guile 3, first start (compiles everything) | 4 s |
 
 The rest of startup is no longer Scheme: loading every TeXmacs module from

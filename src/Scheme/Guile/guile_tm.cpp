@@ -44,9 +44,10 @@ new_call_back (void *closure, int argc, char** argv) {
 
 
 #ifdef GUILE_D
-// TeXmacs strings cross into Scheme as Latin-1 (one char per byte).  A string
-// with characters above 255 cannot go back that way: report it, and encode
-// it as UTF-8 instead of throwing.  FIXME: use UTF-8 throughout.
+// TeXmacs strings cross into Scheme as Latin-1 (one char per byte); see
+// guile_tm.hpp.  Scheme code only makes characters above 255 by accident
+// (integer->char, Unicode case tables); such a string cannot go back byte for
+// byte: report it, and encode it as UTF-8 instead of throwing.
 char*
 tm_scm_to_latin1_stringn (SCM s, size_t* len) {
   size_t n= scm_c_string_length (s);
@@ -613,9 +614,28 @@ initialize_scheme () {
   // a module file is autoloaded.  (eval-string restores the current module,
   // so this has to be done from C.)
   scm_set_current_module (scm_c_resolve_module ("guile"));
+  // Scheme strings hold TeXmacs' byte strings one byte per character (see
+  // guile_tm.hpp), but Guile converts strings with the locale's charset
+  // wherever it talks to the system: file names, directory entries, the
+  // environment, shell commands, regular expressions.  With a UTF-8 locale
+  // a non-ASCII file name came out encoded twice.  A Latin-1 character
+  // locale makes those conversions byte for byte too, as in Guile 1.8.
+  // TeXmacs' own C++ code does not depend on LC_CTYPE.
+  // (Guile's setlocale, not C's: Guile updates its own state with it.)
+  scm_c_eval_string (
+    "(let loop ((l '(\"en_US.ISO8859-1\" \"en_US.ISO-8859-1\""
+    "                \"C.ISO-8859-1\" \"en_US.iso88591\")))"
+    "  (cond ((null? l)"
+    "         (display \"TeXmacs] no Latin-1 locale: non-ASCII file names \""
+    "                  (current-error-port))"
+    "         (display \"may fail\\n\" (current-error-port)))"
+    "        ((not (false-if-exception (setlocale LC_CTYPE (car l))))"
+    "         (loop (cdr l)))))"
+    "(for-each (lambda (p) (set-port-encoding! p \"ISO-8859-1\"))"
+    "  (list (current-input-port) (current-output-port)"
+    "        (current-error-port)))");
   // Read Scheme files byte for byte, as Guile 1.8 did: TeXmacs strings are
   // byte strings and cross into Scheme as Latin-1 (see guile_tm.hpp).
-  // FIXME: switch everything to proper UTF-8 instead.
   // primitive-load decodes as UTF-8 unless the file has a coding: cookie, but
   // it reads through current-reader if that is set.  Module autoloading
   // resets current-reader, so %load-hook, which runs just before each file
@@ -624,7 +644,9 @@ initialize_scheme () {
   scm_c_eval_string (
     "(define tm-last-read #f)"
     "(define (tm-latin1-reader port)"
-    "  (if (not (equal? (port-encoding port) \"ISO-8859-1\"))"
+    // only file ports: string ports keep their text as UTF-8 internally
+    "  (if (and (file-port? port)"
+    "           (not (equal? (port-encoding port) \"ISO-8859-1\")))"
     "      (set-port-encoding! port \"ISO-8859-1\"))"
     "  (set! tm-last-read (cons (port-filename port) (port-line port)))"
     "  (read port))"

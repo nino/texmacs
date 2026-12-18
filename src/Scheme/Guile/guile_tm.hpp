@@ -81,7 +81,12 @@
 #define scm_scm2long(x) scm_to_long(x)
 #define scm_double2scm scm_from_double
 #define scm_scm2double scm_to_double
-// TeXmacs strings are byte strings (not UTF-8); Latin-1 maps bytes 1:1
+// TeXmacs strings are byte strings, not Unicode: document text is in
+// TeXmacs' own encoding (Cork, with <...> escapes), file names and interface
+// text are UTF-8, and C++ positions in strings count bytes.  So they cross
+// into Scheme as Latin-1, one character per byte, as in Guile 1.8; Guile's
+// own conversions (file names, environment, ...) are made byte for byte too
+// (see initialize_scheme).
 #define scm_str2scm scm_from_latin1_stringn
 char* tm_scm_to_latin1_stringn (SCM s, size_t* len);
 #define scm_scm2str tm_scm_to_latin1_stringn

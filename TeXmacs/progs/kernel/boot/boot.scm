@@ -40,12 +40,51 @@
             (lambda (p)
               (or (procedure-property p 'tm-source)
                   (core-procedure-source p))))))
+;; TeXmacs strings are byte strings (UTF-8 or TeXmacs' own encoding), one byte
+;; per character in Guile 2+.  Guile 2+ changes the case of characters 128-255
+;; as Latin-1 letters, which breaks multi-byte characters (string-downcase of
+;; a UTF-8 "É" changes its first byte).  As in Guile 1.8, only change ASCII.
+(define (ascii-upcase c)
+  (if (and (char<=? #\a c) (char<=? c #\z))
+      (integer->char (- (char->integer c) 32)) c))
+(define (ascii-downcase c)
+  (if (and (char<=? #\A c) (char<=? c #\Z))
+      (integer->char (+ (char->integer c) 32)) c))
+(if (guile-d?)
+    (let ()
+      (define (case-map f)
+        (lambda (s . range) (string-map f (apply substring s range))))
+      (define (case-map! f)
+        (lambda (s . range)
+          (let ((start (if (pair? range) (car range) 0))
+                (end (if (and (pair? range) (pair? (cdr range)))
+                         (cadr range) (string-length s))))
+            (do ((i start (+ i 1))) ((>= i end))
+              (string-set! s i (f (string-ref s i)))))))
+      (define (ci compare)
+        (lambda l (apply compare (map (case-map ascii-downcase) l))))
+      ;; (char-downcase stays: Guile 1.8 on macOS mapped Latin-1 there)
+      (set! char-upcase ascii-upcase)
+      (set! string-upcase (case-map ascii-upcase))
+      (set! string-downcase (case-map ascii-downcase))
+      (set! string-upcase! (case-map! ascii-upcase))
+      (set! string-downcase! (case-map! ascii-downcase))
+      (set! string-ci=? (ci string=?))
+      (set! string-ci<? (ci string<?))
+      (set! string-ci<=? (ci string<=?))
+      (set! string-ci>? (ci string>?))
+      (set! string-ci>=? (ci string>=?))))
 ;; lazy-catch was removed in Guile 2; with-throw-handler is its replacement
 (define lazy-catch
   (if (guile-d?)
       (lambda (key thunk handler) (with-throw-handler key thunk handler))
       lazy-catch))
 (if (guile-c?) (use-modules (ice-9 rdelim) (ice-9 pretty-print)))
+;; Guile 2+: in the root module, so that every TeXmacs module sees them
+;; (read-line in gpg-base and tm-print, pretty-print in save-object)
+(if (guile-d?)
+    (for-each (lambda (m) (module-use! (current-module) (resolve-interface m)))
+              '((ice-9 rdelim) (ice-9 pretty-print))))
 (define has-look-and-feel? (lambda (x) (== x "emacs")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
