@@ -705,10 +705,12 @@
     (and (>= (length l) 2) (cadr l))))
 
 (define (inkscape-version-ge-1.4?)
+  ;; no version if Inkscape does not run: the output is then an error message
   (and-with v (inkscape-version)
-    (and-with l (map string->number (string-tokenize-by-char v #\.))
-      (or (and (>= (length l) 1) (> (car l) 2))
-	  (and (>= (length l) 2) (>= (car l) 1) (>= (cadr l) 4))))))
+    (with l (map string->number (string-tokenize-by-char v #\.))
+      (and (>= (length l) 2) (number? (car l)) (number? (cadr l))
+           (or (> (car l) 1)
+               (and (== (car l) 1) (>= (cadr l) 4)))))))
 
 (define (supports-inkscape?)
   (and (url-exists-in-path? "inkscape")

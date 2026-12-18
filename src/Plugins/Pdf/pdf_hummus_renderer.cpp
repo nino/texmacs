@@ -323,7 +323,7 @@ pdf_hummus_renderer_rep::pdf_hummus_renderer_rep (
   bool compress= true;
   PDFCreationSettings settings (compress, true); //, EncryptionOptions("user", 4, "owner"));
   url resolved_path= resolve (head (pdf_file_name), "w") * tail (pdf_file_name);
-  status = pdfWriter.StartPDF(as_charp (sys_concretize (resolved_path)), ePDFVersion, log, settings);
+  status = pdfWriter.StartPDF(as_charp (concretize (resolved_path)), ePDFVersion, log, settings);
 	if (status != PDFHummus::eSuccess) {
 		convert_error << "failed to start PDF\n";
 		started=false;
