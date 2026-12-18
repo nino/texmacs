@@ -23,6 +23,8 @@ url  window_to_buffer (url win);
 void window_set_buffer (url win, url name);
 void window_focus (url win);
 void switch_to_window (url win);
+string window_get_geometry_state (url win);
+void window_set_geometry_state (url win, string state);
 
 url  create_buffer ();
 url  open_window (tree geom= "");

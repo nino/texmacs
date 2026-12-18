@@ -98,6 +98,8 @@ widget texmacs_output_widget (tree doc, tree style);
 widget texmacs_input_widget (tree doc, tree style, url wname);
 bool is_embedded_buffer (url name);
 array<SI> get_texmacs_widget_size (widget wid);
+string get_window_geometry_state (widget win);
+void set_window_geometry_state (widget win, string state);
 
 int window_handle ();
 void window_create (int win, widget wid, string name, command quit);

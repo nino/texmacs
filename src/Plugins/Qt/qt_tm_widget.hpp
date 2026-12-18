@@ -107,6 +107,9 @@ class qt_tm_widget_rep: public qt_window_widget_rep {
 public:
   qt_tm_widget_rep (int mask, command _quit);
   ~qt_tm_widget_rep ();
+
+  string get_geometry_state ();
+  void set_geometry_state (string state);
   
   virtual widget plain_window_widget (string name, command quit, int b);
 

@@ -62,7 +62,10 @@ run () { # version
     export PATH=$p FAKE_KEYCHAIN=$d/keychain
     [[ $1 == 1.8 ]] && export GUILE_LOAD_PATH=$GUILE_LIB18
     [[ -z $SHOW ]] && export QT_QPA_PLATFORM=offscreen
-    rm -rf $d/files/*(N) $d/keychain $d/home/{users,system/gnupg,system/settings.scm}
+    rm -rf $d/files/*(N) $d/keychain $d/home/{users,system/gnupg}
+    # Without settings.scm TeXmacs opens its welcome page as on a first start;
+    # the session test runs twice and needs a normal second start.
+    [[ $name == session ]] || rm -f $d/home/system/settings.scm
     quit=(-q); grep -q quit-TeXmacs $script && quit=()  # quits by itself
     box=(); [[ -n $NO_HOMEBREW && $1 == 3 ]] && box=(sandbox-exec -p \
       '(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew"))')
