@@ -67,5 +67,8 @@
     (lambda (k . a) (say "TEST-ERROR " k " " a)))
   (say "DONE")
   (quit-TeXmacs))
-(reset!) (insert "first line") (insert-return) (insert "second line")
-(delayed (:idle 100) (line-tests-2))
+;; TeXmacs opens its welcome page after startup, so wait for it first
+(define (line-tests-1)
+  (reset!) (insert "first line") (insert-return) (insert "second line")
+  (delayed (:idle 100) (line-tests-2)))
+(delayed (:pause 3000) (line-tests-1))
