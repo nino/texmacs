@@ -722,6 +722,23 @@ if (WIN32)
 endif ()
 
 ### --------------------------------------------------------------------
+### Fuzzing (see tests/fuzz/README.md)
+### --------------------------------------------------------------------
+
+option (TEXMACS_FUZZ "Build the libFuzzer targets in tests/fuzz (needs clang)" OFF)
+if (TEXMACS_FUZZ)
+  if (NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    message (FATAL_ERROR "TEXMACS_FUZZ needs clang: configure with CC=clang CXX=clang++")
+  endif ()
+  # Instrument all of TeXmacs for coverage and sanitizers. This comes after
+  # the configure checks, whose test programs would not link with these flags.
+  # The fuzz targets add libFuzzer's main () when they link.
+  add_compile_options (-fsanitize=fuzzer-no-link,address,undefined
+    -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+  add_link_options (-fsanitize=address,undefined)
+endif ()
+
+### --------------------------------------------------------------------
 ### Subdirectories
 ### --------------------------------------------------------------------
 
@@ -729,6 +746,9 @@ add_subdirectory (src)
 add_subdirectory (plugins)
 add_subdirectory (misc)
 add_subdirectory (TeXmacs)
+if (TEXMACS_FUZZ)
+  add_subdirectory (tests/fuzz)
+endif ()
 
 ### --------------------------------------------------------------------
 ### Installation

@@ -1,0 +1,1 @@
+{"name": "x", "list": [1, -2.5e3, true, false, null, "s\"\\\/\b\f\n\r\t\u00e9"], "nested": {"a": {}, "b": []}}

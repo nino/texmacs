@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<!DOCTYPE note [<!ENTITY who "me">]>
+<note xmlns:x="urn:x" x:attr='single'>
+  <to>&who;</to><from/><body>Caf&#233; &lt;&gt; &quot;</body>
+  <?pi target?>
+</note>

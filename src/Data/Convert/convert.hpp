@@ -38,6 +38,7 @@ scheme_tree compute_index (url u);
 
 /*** Texmacs ***/
 tree   texmacs_to_tree (string s);
+tree   texmacs_to_tree (string s, string version);
 tree   texmacs_document_to_tree (string s);
 string tree_to_texmacs (tree t);
 tree   extract (tree doc, string attr);
