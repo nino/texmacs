@@ -22,8 +22,10 @@
     (reset!) (insert "one two three") (go-to (at 0 4))
     (press "A-delete") (check "next word" '(document "one  three"))
     ;; it stops at a tag, then removes it like backspace does
-    (reset!) (insert "aa ") (make 'strong) (insert "bold") (go-right)
-    (insert "tail end")
+    (reset!)
+    (tree-assign (buffer-tree)
+                 (stree->tree '(document (concat "aa " (strong "bold") "tail end"))))
+    (go-to (at 0 2 8))
     (press "A-backspace")
     (check "before tag 1" '(document (concat "aa " (strong "bold") "tail ")))
     (press "A-backspace")
@@ -34,8 +36,11 @@
     (press "A-backspace") (check "selection" '(document "a def"))
     ;; command-backspace and command-delete remove up to the line's ends
     (reset!) (insert "first line") (insert-return) (insert "second line")
+    (update-current-buffer)
+    (press "M-left") (say "INFO cmd-left moves to " (cursor-path))
+    (go-to (at 1 11))
     (press "M-backspace") (check "line start" '(document "first line" ""))
-    (reset!) (insert "abc def") (go-to (at 0 3))
+    (reset!) (insert "abc def") (update-current-buffer) (go-to (at 0 3))
     (press "M-delete") (check "line end" '(document "abc"))
     ;; in math
     (reset!) (make 'math) (insert "abc+def")
@@ -44,5 +49,7 @@
     (reset!) (insert "x ") (make 'strong) (insert "bold")
     (press "escape" "A-backspace") (check "structure" '(document "x bold"))
     (say "INFO menu shortcut "
-         (kbd-find-inv-binding '(remove-structure-upwards))))
+         (kbd-find-inv-binding '(remove-structure-upwards)))
+    (say "INFO kill-paragraph shortcut "
+         (kbd-find-inv-binding '(kill-paragraph))))
   (lambda (k . a) (say "TEST-ERROR " k " " a)))
