@@ -10,6 +10,7 @@
 ******************************************************************************/
 
 #include "tm_ostream.hpp"
+#include <string.h>
 #include "tree.hpp"
 
 #if defined (OS_MINGW64)
@@ -110,9 +111,8 @@ std_ostream_rep::write (const char* s, size_t n) {
     is_w = false;
     return;
   }
-  const char* c= s;
-  while (*c != 0 && *c != '\n') ++c;
-  if (*c == '\n') flush ();
+  // s holds n bytes and need not end with a null byte
+  if (memchr (s, '\n', n) != NULL) flush ();
 }
 
 void
