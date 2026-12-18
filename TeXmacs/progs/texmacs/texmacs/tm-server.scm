@@ -239,7 +239,7 @@
   ;; "Delete" closes it without saving, Cancel keeps it open.
   (let ((save-label (translate "save"))
         (delete-label (translate "delete")))
-    (user-ask (list "The document has not been saved. Really close it?"
+    (user-ask (list "Save changes to this document before closing?"
                     "question" save-label delete-label)
       (lambda (answ)
         (cond ((== answ save-label)
