@@ -803,6 +803,8 @@
 "window-set-buffer"
 "window-focus"
 "switch-to-window"
+"window-get-geometry-state"
+"window-set-geometry-state"
 "new-buffer"
 "open-buffer-in-window"
 "open-window"

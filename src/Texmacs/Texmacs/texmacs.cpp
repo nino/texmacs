@@ -597,6 +597,12 @@ TeXmacs_main (int argc, char** argv) {
       if (DEBUG_STD) debug_boot << "Creating 'no name' buffer...\n";
       open_window ();
     }
+    if (!headless_mode) {
+      // Reopen the documents of the previous session, unless documents
+      // were given on the command line
+      if (where == "") extra_init_cmd << " (restore-session-at-startup)";
+      else extra_init_cmd << " (start-session-without-restore)";
+    }
     extra_init_cmd << "(delayed (:idle 1) (keyboard-focus-on \"canvas\"))"; 
     bench_print ();
     bench_reset ("initialize texmacs");

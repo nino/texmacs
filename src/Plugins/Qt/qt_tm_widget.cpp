@@ -574,6 +574,39 @@ qt_tm_widget_rep::tweak_iconbar_size (QSize& sz) {
 /*! Return ourselves as a window widget.
  \param name A unique identifier for the window (e.g. "TeXmacs:3")
  */
+/******************************************************************************
+* Saving and restoring the geometry of the window between sessions
+******************************************************************************/
+
+string
+qt_tm_widget_rep::get_geometry_state () {
+  // A window displayed as a tab has no geometry of its own
+  if (!mainwindow () || !mainwindow ()->isWindow ()) return "";
+  QByteArray b= mainwindow ()->saveGeometry ().toBase64 ();
+  return string (b.constData (), b.size ());
+}
+
+void
+qt_tm_widget_rep::set_geometry_state (string state) {
+  if (N(state) == 0 || !mainwindow () || !mainwindow ()->isWindow ()) return;
+  c_string s (state);
+  mainwindow ()->restoreGeometry (QByteArray::fromBase64 (QByteArray (s, N(state))));
+}
+
+string
+get_window_geometry_state (widget w) {
+  qt_widget qw= concrete (w);
+  if (is_nil (qw) || qw->type != qt_widget_rep::texmacs_widget) return "";
+  return static_cast<qt_tm_widget_rep*> (qw.rep)->get_geometry_state ();
+}
+
+void
+set_window_geometry_state (widget w, string state) {
+  qt_widget qw= concrete (w);
+  if (is_nil (qw) || qw->type != qt_widget_rep::texmacs_widget) return;
+  static_cast<qt_tm_widget_rep*> (qw.rep)->set_geometry_state (state);
+}
+
 widget
 qt_tm_widget_rep::plain_window_widget (string name, command _quit, int b) {
   (void) b;
