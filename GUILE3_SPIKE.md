@@ -29,6 +29,28 @@ Environment variables:
   makes `kill -USR1 <pid>` print the last form read (file and line) and a
   Scheme backtrace, which helps with hangs.
 
+## Tests
+
+`tests/guile3/run.sh` runs a script from that folder inside TeXmacs, on one
+build or on both:
+
+```bash
+tests/guile3/run.sh 3 modules          # on build-guile3/
+tests/guile3/run.sh 1.8 modules        # on build/
+tests/guile3/run.sh compare encoding   # on both, and shows the differences
+```
+
+- `modules`: loads every TeXmacs module (expected: 460 load, 2 fail);
+- `encoding`: non-ASCII text, export, file names and shell commands;
+- `editing`: edits a document, expands the menus, exports to LaTeX and HTML;
+- `bytes`: what Guile's character functions do with bytes 128-255.
+
+No window opens (`SHOW=1` opens one), and each run uses its own empty settings,
+cache and GnuPG folder, so yours are not touched. `BUILD18` and `BUILD3` select
+other build folders; the other options are at the top of the script.
+`compare encoding` shows three expected differences (`latex`, `html`, `object`),
+which only come from how `write` escapes characters (see "Strings").
+
 ## Where it stands
 
 - TeXmacs builds against Guile 3, boots with no Scheme errors, and opens a

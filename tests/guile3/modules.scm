@@ -1,0 +1,30 @@
+;; Load every TeXmacs module one by one and report those that fail.
+(use-modules (ice-9 ftw) (ice-9 rdelim))
+(define root (string-append (getenv "TEXMACS_PATH") "/progs/"))
+(define files '())
+(ftw root (lambda (f st flag) (if (and (eq? flag 'regular) (string-suffix? ".scm" f)) (set! files (cons f files))) #t))
+(define (module-name-of f)
+  (call-with-input-file f
+    (lambda (p)
+      (if (defined? 'set-port-encoding!) (set-port-encoding! p "ISO-8859-1"))
+      (let lp ()
+        (let ((x (catch #t (lambda () (read p)) (lambda e (eof-object)))))
+          (cond ((eof-object? x) #f)
+                ((and (pair? x) (eq? (car x) 'texmacs-module)) (cadr x))
+                (else #f)))))))
+(define ok 0) (define bad 0)
+(for-each
+  (lambda (f)
+    (let ((m (module-name-of f)))
+      (when m
+        (catch #t
+          (lambda () (resolve-interface m) (set! ok (+ ok 1)))
+          (lambda (key . args)
+            (set! bad (+ bad 1))
+            (display "SWEEP-FAIL " (current-error-port))
+            (display (substring f (string-length root)) (current-error-port))
+            (display " " (current-error-port))
+            (write (cons key args) (current-error-port))
+            (newline (current-error-port)))))))
+  (sort files string<?))
+(format (current-error-port) "SWEEP-DONE ok=~a bad=~a~%" ok bad)
