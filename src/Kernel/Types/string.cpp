@@ -206,9 +206,11 @@ hash (const string& s) {
   int h=0, n=N(s);
   if (n == 0) return 0;
   const char* p= &s[0];
+  // Same values as the signed (h<<9)+(h>>23)+p[i], without the undefined
+  // behaviour of overflowing an int.
   for (int i=0; i<n; i++) {
-    h=(h<<9)+(h>>23);
-    h=h+((int) p[i]);
+    unsigned int u= (((unsigned int) h) << 9) + ((unsigned int) (h >> 23));
+    h= (int) (u + (unsigned int) (int) p[i]);
   }
   return h;
 }

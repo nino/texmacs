@@ -212,9 +212,11 @@ print_tree (tree t, int tab) {
 int
 hash (array<tree> a) {
   int i, h=0, n=N(a);
+  // Same values as the signed (h<<7)+(h>>25)+hash(a[i]), without the
+  // undefined behaviour of overflowing an int.
   for (i=0; i<n; i++) {
-    h=(h<<7) + (h>>25);
-    h=h + hash(a[i]);
+    unsigned int u= (((unsigned int) h) << 7) + ((unsigned int) (h >> 25));
+    h= (int) (u + (unsigned int) hash (a[i]));
   }
   return h;
 }

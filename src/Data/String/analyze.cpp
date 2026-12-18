@@ -512,16 +512,19 @@ as_hexadecimal (int i, int len) {
 
 int
 from_hexadecimal (string s) {
-  int i, n= N(s), res= 0;
+  // Unsigned arithmetic, so that too many digits (as in <#FFFFFFFFFF>)
+  // wrap around instead of overflowing an int, which is undefined.
+  int i, n= N(s);
+  unsigned int res= 0;
   if ((n>0) && (s[0]=='-'))
-    return -from_hexadecimal (s (1, n));
+    return (int) (0u - (unsigned int) from_hexadecimal (s (1, n)));
   for (i=0; i<n; i++) {
     res= res << 4;
-    if (is_digit (s[i])) res += (int) (s[i] - '0');
-    if ((s[i] >= 'A') && (s[i] <= 'F')) res += (int) (s[i] + 10 - 'A');
-    if ((s[i] >= 'a') && (s[i] <= 'f')) res += (int) (s[i] + 10 - 'a');
+    if (is_digit (s[i])) res += (unsigned int) (s[i] - '0');
+    if ((s[i] >= 'A') && (s[i] <= 'F')) res += (unsigned int) (s[i] + 10 - 'A');
+    if ((s[i] >= 'a') && (s[i] <= 'f')) res += (unsigned int) (s[i] + 10 - 'a');
   }
-  return res;
+  return (int) res;
 }
 
 /******************************************************************************
