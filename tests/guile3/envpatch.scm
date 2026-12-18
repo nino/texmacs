@@ -1,6 +1,7 @@
-;; The LaTeX and HTML environment patches that the editor builds when text is
-;; selected (exec_latex, exec_html). Every name in them must be a string, or
-;; stree->tree reports "Invalid scheme tree" in the Convert errors.
+;; Copying a selection builds LaTeX and HTML environment patches (exec_latex,
+;; exec_html). Every name in them must be a string, or stree->tree reports
+;; "Invalid scheme tree" in the Convert errors (seen on double-click, Guile 3).
+;; Expect: no non-symbols, no bad names, and "convert errors after copy (tuple)".
 (load (string-append (getenv "TEST_LIB") "/common.scm"))
 (use-modules (convert latex tmtex) (convert html tmhtml-expand))
 (define (bad-names patch)
