@@ -244,12 +244,34 @@
 ;; Common arguments for batch mode
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define gpg-loopback-table (make-ahash-table))
+
+(define (gpg-loopback-args)
+  ;; Since version 2.1, GnuPG reads "--passphrase-fd" only in this mode;
+  ;; earlier versions do not know the option
+  (with exe (gpg-get-executable)
+    (when (not (ahash-ref gpg-loopback-table exe))
+      (with ret (evaluate-system (list exe "--dump-options") '() '() '(1 2))
+        (ahash-set! gpg-loopback-table exe
+                    (if (string-contains? (cadr ret) "--pinentry-mode")
+                        (list "--pinentry-mode" "loopback")
+                        (list)))))
+    (ahash-ref gpg-loopback-table exe)))
+
+(define (gpg-forget-passphrases homedir)
+  ;; Since version 2.1, GnuPG always uses its agent, which remembers
+  ;; passphrases and would then accept a wrong one as well.  Setting the
+  ;; agent's cache time to zero is not an option: it breaks key generation
+  (when (nnull? (gpg-loopback-args))
+    (evaluate-system (list "gpgconf" "--homedir" (url->system homedir)
+                           "--reload" "gpg-agent")
+                     '() '() '(1 2))))
+
 (define (gpg-executable-default homedir)
-  (if (url-none? homedir)
-      (list (gpg-get-executable) "--homedir" (url->system (gpg-homedir))
-            "--batch" "--no-tty" "--no-use-agent")
-      (list (gpg-get-executable) "--homedir" (url->system homedir)
-            "--batch" "--no-tty" "--no-use-agent")))
+  (append (list (gpg-get-executable) "--homedir"
+                (url->system (if (url-none? homedir) (gpg-homedir) homedir))
+                "--batch" "--no-tty" "--no-use-agent")
+          (gpg-loopback-args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Create new public secret key pair
@@ -478,11 +500,15 @@
               (list "--decrypt" "--passphrase-fd" "$%1" "--armor")
               (list "--decrypt" "--passphrase-fd" "$$1" "--armor"))))
 
+(define (gpg-decrypt-sub cmd data passphrase homedir)
+  (gpg-forget-passphrases (if (url-none? homedir) (gpg-homedir) homedir))
+  (evaluate-system cmd '(0 -1) (list data passphrase) '(1 2)))
+
 (tm-define (gpg-decrypt data passphrase . homedir)
   (:synopsis "GnuPG decrypt armored string @data with passphrase @passphrase")
   (let* ((dir (if (null? homedir) (url-none) (car homedir)))
          (cmd (gpg-executable-decrypt dir))
-         (ret (evaluate-system cmd '(0 -1) (list data passphrase) '(1 2))))
+         (ret (gpg-decrypt-sub cmd data passphrase dir)))
     (if (!= (car ret) "0")
         (gpg-error cmd (cadr ret) (caddr ret))
         (cadr ret))))
@@ -495,7 +521,7 @@
   (:synopsis "Tells if @data can be decrypted with passphrase @passphrase")
   (let* ((dir (if (null? homedir) (url-none) (car homedir)))
          (cmd (gpg-executable-decrypt dir))
-         (ret (evaluate-system cmd '(0 -1) (list data passphrase) '(1 2))))
+         (ret (gpg-decrypt-sub cmd data passphrase dir)))
     (== (car ret) "0")))
 
 (tm-define (gpg-correct-passphrase? fingerprint passphrase . homedir)

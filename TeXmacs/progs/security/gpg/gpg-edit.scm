@@ -359,7 +359,7 @@
   (:interactive #t)
   (:synopsis "Interactive passphrase decryption")
   (with cb (lambda (x) (tm-gpg-passphrase-decrypt t x))
-    (gpg-ask-ask-standalone-passphrase
+    (gpg-ask-standalone-passphrase
      (lambda (x) (gpg-decryptable? (tree->string (tree-ref t 0)) x))
      (lambda (action) (tm-gpg-command-passphrase-decrypt cb action)))))
 

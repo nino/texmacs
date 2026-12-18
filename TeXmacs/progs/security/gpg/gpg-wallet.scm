@@ -111,11 +111,26 @@
 ;; Reinitialize
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define (remove-file-or-directory name)
+  ;; does not follow symbolic links; GnuPG may remove its sockets meanwhile
+  (when (or (os-mingw?) (os-win32?) (false-if-exception (lstat name)))
+    (if (== (stat:type ((if (or (os-mingw?) (os-win32?)) stat lstat) name))
+            'directory)
+        (let* ((dir (opendir name))
+               (next (lambda () (readdir dir))))
+          (let loop ((entry (next)) (l '()))
+            (if (eof-object? entry)
+                (begin
+                  (closedir dir)
+                  (for (x l)
+                    (when (nin? x '("." ".."))
+                      (remove-file-or-directory (string-append name "/" x))))
+                  (rmdir name))
+                (loop (next) (cons entry l)))))
+        (false-if-exception (delete-file name)))))
+
 (define (system-remove-directory url)
-  (with l (url->list (url-expand (url-complete
-                                  (url-append url (url-any)) "f")))
-    (for-each system-remove l))
-  (rmdir (url->system url)))
+  (remove-file-or-directory (url->system url)))
 
 (tm-define (gpg-wallet-reinitialize old-passphrase new-passphrase)
   ;; Regenerate secret key and password with no data loss.
