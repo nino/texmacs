@@ -22,9 +22,9 @@
 ;; written to a cache.  Later startups load the compiled file instead, which
 ;; skips both expansion and interpretation.
 ;;
-;; A cached file is used only if it is newer than its source and than every
-;; Scheme file of TeXmacs, since a change to a macro anywhere can change how
-;; other files expand.  Set TEXMACS_GUILE_CACHE=0 to turn the cache off.
+;; A cached file is used only if it is newer than its source and if no Scheme
+;; file of TeXmacs has changed since, as a change to a macro anywhere can change
+;; how other files expand.  Set TEXMACS_GUILE_CACHE=0 to turn the cache off.
 
 (define tm-cache-core-primitive-load primitive-load)
 (define tm-cache-core-primitive-load-path primitive-load-path)
@@ -66,36 +66,56 @@
 (define (tm-cache-expansion-not-cacheable!)
   (set! tm-cache-uncacheable-count (+ tm-cache-uncacheable-count 1)))
 
-(define (tm-cache-mtime file)
-  (let ((s (stat file #f)))
-    (if s (stat:mtime s) 0)))
+;; Describes the Scheme sources of TeXmacs and the version of Guile.  Comparing
+;; times with the cache is not enough: a newly installed TeXmacs can be older
+;; than what was cached for the previous one in the same place.
+(define (tm-cache-signature)
+  (let ((files 0) (size 0) (times 0) (newest 0))
+    (define (scan dir depth)
+      (let ((d (false-if-exception (opendir dir))))
+        (when d
+          (let loop ()
+            (let ((e (readdir d)))
+              (when (not (eof-object? e))
+                (when (not (member e '("." "..")))
+                  (let* ((f (string-append dir "/" e))
+                         (s (false-if-exception (lstat f))))
+                    (when s
+                      (cond ((eq? (stat:type s) 'directory)
+                             (if (> depth 0) (scan f (- depth 1))))
+                            ((string-suffix? ".scm" e)
+                             (set! files (+ files 1))
+                             (set! size (+ size (stat:size s)))
+                             (set! times (+ times (stat:mtime s)))
+                             (set! newest (max newest (stat:mtime s))))))))
+                (loop))))
+          (closedir d))))
+    (for-each (lambda (root)
+                (scan (string-append root "progs") 10)
+                (scan (string-append root "plugins") 10))
+              tm-cache-roots)
+    (object->string (list (version) files size times newest))))
 
-;; Newest modification time of the TeXmacs Scheme sources
+(define (tm-cache-time file) ; in nanoseconds, 0 if there is no such file
+  (let ((s (stat file #f)))
+    (if s (+ (* (stat:mtime s) 1000000000) (stat:mtimensec s)) 0)))
+
+;; The signature is kept in a file, rewritten when it changes: whatever was
+;; cached before that is out of date
 (define tm-cache-stamp #f)
 (define (tm-cache-sources-stamp)
   (if (not tm-cache-stamp)
-      (let ((newest 0))
-        (define (scan dir depth)
-          (let ((d (false-if-exception (opendir dir))))
-            (when d
-              (let loop ()
-                (let ((e (readdir d)))
-                  (when (not (eof-object? e))
-                    (when (not (member e '("." "..")))
-                      (let* ((f (string-append dir "/" e))
-                             (s (false-if-exception (lstat f))))
-                        (when s
-                          (cond ((eq? (stat:type s) 'directory)
-                                 (if (> depth 0) (scan f (- depth 1))))
-                                ((string-suffix? ".scm" e)
-                                 (set! newest (max newest (stat:mtime s))))))))
-                    (loop))))
-              (closedir d))))
-        (for-each (lambda (root)
-                    (scan (string-append root "progs") 10)
-                    (scan (string-append root "plugins") 10))
-                  tm-cache-roots)
-        (set! tm-cache-stamp newest)))
+      (let ((file (string-append tm-cache-dir (if (null? tm-cache-roots) "/"
+                                                  (car tm-cache-roots))
+                                 "signature"))
+            (sig (tm-cache-signature)))
+        (when (not (equal? (false-if-exception
+                            (call-with-input-file file read))
+                           sig))
+          (tm-cache-mkdir-p (dirname file))
+          (false-if-exception
+           (call-with-output-file file (lambda (port) (write sig port)))))
+        (set! tm-cache-stamp (tm-cache-time file))))
   tm-cache-stamp)
 
 (define (tm-cache-file file)
@@ -107,9 +127,9 @@
     (false-if-exception (mkdir dir))))
 
 (define (tm-cache-fresh? file go)
-  (let ((t (tm-cache-mtime go)))
+  (let ((t (tm-cache-time go)))
     (and (> t 0)
-         (>= t (tm-cache-mtime file))
+         (>= t (tm-cache-time file))
          (>= t (tm-cache-sources-stamp)))))
 
 (define (tm-cache-write go code)
