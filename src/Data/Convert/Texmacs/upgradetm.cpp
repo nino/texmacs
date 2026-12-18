@@ -3651,6 +3651,9 @@ static tree
 remove_abstract_data (tree t, array<tree> &abstract_data) {
   // Remove all abstract-msc and abstract-keywords found in a doc-data
   // structure, and store them in abstract_data.
+  if (is_atomic (t)) return t;
+  // (Making r before that check built a compound tree with the string label,
+  // which was then destroyed as if it were a string.)
   tree r(L(t));
   if (is_compound (t, "doc-data")) {
     for (int i=0; i<N(t); i++) {
@@ -3660,8 +3663,6 @@ remove_abstract_data (tree t, array<tree> &abstract_data) {
       else r << t[i];
     }
   }
-  else if (is_atomic (t))
-    return t;
   else {
     r= tree (t, N(t));
     for (int i=0; i<N(t); i++)

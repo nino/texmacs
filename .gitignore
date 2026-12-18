@@ -6,6 +6,7 @@
 bin/
 build
 build-guile3/
+build-fuzz/
 .kdev4
 *.kdev4
 *.py[cod]

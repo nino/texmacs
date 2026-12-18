@@ -42,6 +42,7 @@ struct xml_html_parser {
   bool html;
   parse_string s;
   hashmap<string,string> entities;
+  int expanded; // bytes of entity text fed back into s so far
   array<tree> a;
   int i, n;
   tree stack;
@@ -60,7 +61,7 @@ struct xml_html_parser {
   string parse_name ();
   string parse_quoted ();
   string expand_entity (string s);
-  string expand_entities (string s);
+  string expand_entities (string s, int depth= 0);
   string parse_entity ();
   tree parse_attribute ();
   tree parse_opening ();
@@ -121,7 +122,7 @@ void load_entities (hashmap<string, string> table, string fname) {
       }
 }
 
-xml_html_parser::xml_html_parser (): entities ("") {
+xml_html_parser::xml_html_parser (): entities (""), expanded (0) {
   if (N(html_empty_tag_table) == 0) {
     html_empty_tag_table->insert ("basefont");
     html_empty_tag_table->insert ("br");
@@ -309,8 +310,17 @@ xml_html_parser::expand_entity (string s) {
   return s;
 }
 
+// Entities may refer to other entities, so expansion repeats until nothing
+// changes. A document can define entities that refer to themselves, or that
+// grow tenfold at each level ("billion laughs"), so stop after a few levels
+// or once the text gets large, and leave the rest unexpanded.
+#define XML_MAX_ENTITY_DEPTH 16
+#define XML_MAX_ENTITY_EXPANSION (1 << 18)
+
 string
-xml_html_parser::expand_entities (string s) {
+xml_html_parser::expand_entities (string s, int depth) {
+  if (depth >= XML_MAX_ENTITY_DEPTH || N(s) > XML_MAX_ENTITY_EXPANSION)
+    return s;
   string r;
   int i, n= N(s);
   for (i=0; i<n; ) {
@@ -329,9 +339,13 @@ xml_html_parser::expand_entities (string s) {
       r << expand_entity (s (start, i));
     }
     else r << s[i++];
+    if (N(r) > XML_MAX_ENTITY_EXPANSION) {
+      r << s (i, n);
+      break;
+    }
   }
   if (r == s) return r;
-  return expand_entities (r);
+  return expand_entities (r, depth + 1);
 }
 
 string
@@ -349,6 +363,11 @@ xml_html_parser::parse_entity () {
   if (test (s, ";")) r << s->read (1);
   string x= expand_entity (r);
   if (x == r || r == "&lt;" || r == "&amp;") return x;
+  // The expansion is parsed again, so that it can hold markup and further
+  // entities. Bound the total, as for expand_entities: past the limit,
+  // references stay as they are.
+  expanded += N(x);
+  if (expanded > XML_MAX_ENTITY_EXPANSION) return r;
   s->write (x);
   return "";
 }
@@ -440,6 +459,7 @@ xml_html_parser::parse_misc () {
   tree t= tuple ("misc");
   while (true) {
     skip_space ();
+    if (!s) break; // unterminated "<!...": used to loop forever
     if (test (s, ">")) { s += 1; break; }
     string r;
     while (s) {
@@ -757,6 +777,7 @@ xml_html_parser::finalize_sxml (tree t) {
 
 tree
 xml_html_parser::parse (string s2) {
+  expanded= 0;
   // end of line handling
   string s3;
   i= 0, n= N(s2);

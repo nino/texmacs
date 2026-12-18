@@ -12,7 +12,7 @@
 #ifndef OBSERVER_H
 #define OBSERVER_H
 #include "string.hpp"
-enum  tree_label;
+enum  tree_label : int;
 class tree;
 class hard_link_rep;
 class observer;

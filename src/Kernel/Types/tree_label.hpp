@@ -17,7 +17,11 @@
 * Standard tree labels
 ******************************************************************************/
 
-enum tree_label {
+// Labels past START_EXTENSIONS are made at run time (make_tree_label), so a
+// tree_label holds values that are not among the ones listed here. The fixed
+// underlying type makes every int a valid tree_label; without it, such
+// values are undefined behaviour.
+enum tree_label : int {
   TMSTRING= 0, UNKNOWN, UNINIT, _ERROR, RAW_DATA,
 
   // basic formatting tags
