@@ -241,10 +241,11 @@
 (define lazy-input-converter-table (make-ahash-table))
 
 (tm-define-macro (lazy-input-converter module plugin)
-  (expansion-not-cacheable!)
+  `(lazy-input-converter-do ',module ',plugin))
+
+(tm-define (lazy-input-converter-do module plugin)
   (lazy-input-converter-force plugin)
-  (ahash-set! lazy-input-converter-table plugin module)
-  '(noop))
+  (ahash-set! lazy-input-converter-table plugin module))
 
 (define (lazy-input-converter-force plugin2)
   (with plugin (if (string? plugin2) (string->symbol plugin2) plugin2)

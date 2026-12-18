@@ -669,6 +669,10 @@
   "Force all lazy plugin initializations to take place"
   (if plugin-initialize-done? #f
       (with l (ahash-table->list plugin-initialize-todo)
-        (for-each plugin-initialize (map car l))
+        ;; in a fixed order: "python" checks whether "jupyter" is there
+        (for-each plugin-initialize
+                  (list-sort (map car l)
+                             (lambda (x y) (string<=? (symbol->string x)
+                                                      (symbol->string y)))))
         (set! plugin-initialize-done? #t)
         #t)))

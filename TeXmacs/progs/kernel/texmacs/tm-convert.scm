@@ -21,9 +21,10 @@
 (define lazy-format-todo '())
 
 (define-public-macro (lazy-format module . ignored)
-  (expansion-not-cacheable!)
-  (set! lazy-format-todo (cons module lazy-format-todo))
-  '(noop))
+  `(lazy-format-do ',module))
+
+(define-public (lazy-format-do module)
+  (set! lazy-format-todo (cons module lazy-format-todo)))
 
 (define (lazy-format-force)
   (if (nnull? lazy-format-todo)

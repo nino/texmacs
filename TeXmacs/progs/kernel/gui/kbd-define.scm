@@ -26,8 +26,8 @@
     (set! lazy-keyboard-waiting (acons mode module lazy-keyboard-waiting))))
 
 (tm-define-macro (lazy-keyboard module . modes)
-  (for-each (lambda (mode) (lazy-keyboard-do module mode)) modes)
-  '(noop))
+  ;; register at run time: expansion may be cached, or be inside a false 'when'
+  `(for-each (lambda (mode) (lazy-keyboard-do ',module mode)) ',modes))
 
 (define lazy-force-all? #f)
 (define lazy-force-busy? #f)
@@ -225,7 +225,7 @@
     (if (string? action)
 	(with help (if (null? opt) "" (car opt))
 	  `(kbd-binding (list ,@conds) ,key ,action ,help))
-	`(kbd-binding (list ,@conds) ,key (lambda () ,action ,@opt) ""))))
+	`(kbd-binding (list ,@conds) ,key (thunk/source ,action ,@opt) ""))))
 
 (define (kbd-map-body conds l)
   (cond ((null? l) '())
