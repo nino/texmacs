@@ -74,14 +74,16 @@
 
 (on-exit (session-save-safely))
 
-(define (session-autosave)
-  (session-save-safely)
-  ;; Returning a number asks exec-delayed-pause to call us again after that
-  ;; many milliseconds
-  5000)
-
 (define (session-start-autosave)
-  (exec-delayed-pause session-autosave))
+  ;; The first save waits, so that the restored windows have been shown and
+  ;; the window that had focus has it again.
+  (let ((first? #t))
+    (exec-delayed-pause
+      (lambda ()
+        (if first? (set! first? #f) (session-save-safely))
+        ;; A number asks exec-delayed-pause to call us again after that
+        ;; many milliseconds
+        5000))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Restoring the session

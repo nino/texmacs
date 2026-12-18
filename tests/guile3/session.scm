@@ -15,8 +15,10 @@
 (define (window-names)
   (map (lambda (w) (name-of (window-to-buffer w))) (window-list)))
 
-(define (saved-session)
-  (string->object (string-load (system->url session))))
+;; Read now: TeXmacs rewrites the file once the session has been restored.
+(define saved-session
+  (and (file-exists? session)
+       (string->object (string-load (system->url session)))))
 
 (define (write-doc name text)
   (string-save (string-append "<TeXmacs|2.1>\n\n<\\body>\n  " text
@@ -40,7 +42,7 @@
     (quit-TeXmacs)))
 
 (define (second-run)
-  (let* ((s (saved-session))
+  (let* ((s saved-session)
          (entries (map (lambda (e) (cadr (assoc 'file e))) s)))
     (out "saved files" (map (lambda (f) (name-of (string->url f))) entries))
     (out "saved current" (map (lambda (e) (and (assoc 'current e) #t)) s))
@@ -60,4 +62,4 @@
 
 (delayed
   (:pause 1500)
-  (if (file-exists? session) (second-run) (first-run)))
+  (if saved-session (second-run) (first-run)))
