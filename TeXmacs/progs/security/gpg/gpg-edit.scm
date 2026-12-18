@@ -577,4 +577,4 @@
 (tm-define (save-buffer-as-main new-name . args)
   (:require (== (get-init "encryption") "gpg-passphrase"))
   (gpg-copy-buffer-passphrase (current-buffer) new-name)
-  (former new-name args))
+  (apply former new-name args))
