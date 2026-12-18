@@ -47,10 +47,15 @@
     (out "saved files" (map (lambda (f) (name-of (string->url f))) entries))
     (out "saved current" (map (lambda (e) (and (assoc 'current e) #t)) s))
     (out "second run: windows" (window-names))
+    ;; Offscreen, Qt makes room for a title bar that is not there, and the
+    ;; windows come back a little lower: only compare with real windows.
     (out "second run: same geometry as saved"
-         (map (lambda (w e)
-                (== (window-get-geometry-state w) (cadr (assoc 'geometry e))))
-              (window-list) s))
+         (if (== (getenv "QT_QPA_PLATFORM") "offscreen")
+             "not checked offscreen (use SHOW=1)"
+             (map (lambda (w e)
+                    (== (window-get-geometry-state w)
+                        (cadr (assoc 'geometry e))))
+                  (window-list) s)))
     (out "second run: current" (name-of (window-to-buffer (current-window))))
     ;; The operating system asks to open a document that is already open,
     ;; and then one that is not
