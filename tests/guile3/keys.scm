@@ -1,5 +1,5 @@
 ;; Word and line deletion keys of the Mac OS look and feel.
-;; Run with LOOK=macos QUIT=0 tests/guile3/run.sh 3 keys
+;; Run with LOOK=macos tests/guile3/run.sh 3 keys
 (define (say . l) (for-each (lambda (x) (display x (current-error-port))) l) (newline (current-error-port)))
 (define (doc) (tree->stree (buffer-tree)))
 (define (at . l) (append (tree->path (buffer-tree)) l))
@@ -50,8 +50,7 @@
   (lambda (k . a) (say "TEST-ERROR " k " " a)))
 
 ;; Line moves only work once the document has been typeset, which happens
-;; between events, so these tests run from the event loop.  Run with QUIT=0:
-;; the last one quits.
+;; between events, so these tests run from the event loop; the last one quits.
 (define (line-tests-2)
   (catch #t
     (lambda ()

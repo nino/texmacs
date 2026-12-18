@@ -1,9 +1,8 @@
 ;; Non-ASCII text, file names, conversions and system calls.
-;; Writes its files to the directory $ENC_DIR.
-(define dir (getenv "ENC_DIR"))
-(define (out tag x) (display tag (current-error-port)) (display " " (current-error-port)) (write x (current-error-port)) (newline (current-error-port)))
+;; Writes its files to the directory $TEST_DIR.
+(define dir (getenv "TEST_DIR"))
+(load (string-append (getenv "TEST_LIB") "/common.scm"))
 (define (bytes s) (map char->integer (string->list s)))
-(define-macro (try tag . body) `(catch #t (lambda () (out ,tag (begin ,@body))) (lambda (k . a) (out ,tag (list 'ERROR k a)))))
 (define txt "Caf\xc3\xa9 \xc3\xbc \xe4\xb8\xad\xe6\x96\x87 \xc3\x89cole")  ; UTF-8 bytes
 (try "utf8->cork" (bytes (utf8->cork txt)))
 (try "roundtrip" (equal? (cork->utf8 (utf8->cork txt)) txt))
@@ -15,6 +14,7 @@
 (try "downcase" (bytes (string-downcase txt)))
 (try "upcase" (bytes (string-upcase txt)))
 (try "length" (string-length txt))
+(use-modules (ice-9 regex))
 (try "regexp" (and (string-match "\xc3\xa9" txt) #t))
 (try "split" (map bytes (string-split txt #\space)))
 (try "trim" (bytes (string-trim-both (string-append "  " txt "  "))))

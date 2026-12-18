@@ -44,13 +44,20 @@ tests/guile3/run.sh compare encoding   # on both, and shows the differences
 - `encoding`: non-ASCII text, export, file names and shell commands;
 - `editing`: edits a document, expands the menus, exports to LaTeX and HTML;
 - `bytes`: what Guile's character functions do with bytes 128-255.
-- `keys`: the Mac OS word and line deletion keys (run with `LOOK=macos QUIT=0`).
+- `keys`: the Mac OS word and line deletion keys (run with `LOOK=macos`);
+- `gpg`: keys, encryption, the wallet and their dialogues;
+- `plugins`: loads every plugin, with its configuration and input conversion;
+- `sessions`: live Scheme, Python and shell sessions;
+- `shortcuts`: shortcut lookup, and the shortcuts shown in the menus;
+- `printing`: PDF and PostScript export, printing, preview, slides.
 
 No window opens (`SHOW=1` opens one), and each run uses its own empty settings,
-cache and GnuPG folder, so yours are not touched. `BUILD18` and `BUILD3` select
+cache and GnuPG folder, so yours are not touched. Stand-ins for `security`,
+`lp`, `lpr` and `open` keep the tests away from your keychain and printers. `BUILD18` and `BUILD3` select
 other build folders; the other options are at the top of the script.
-`compare encoding` shows three expected differences (`latex`, `html`, `object`),
-which only come from how `write` escapes characters (see "Strings").
+Expected differences: `object` in `encoding`, which only comes from how `write`
+escapes characters, and three lines in `bytes` (see "Strings"). All the other
+tests give the same results on both versions.
 
 ## Where it stands
 
@@ -93,6 +100,8 @@ which only come from how `write` escapes characters (see "Strings").
 | `tm-define` switching the current module around a `define` | leaves unbound placeholders | `eval` the definition in the root module |
 | `procedure-source` of closures | always `#f` | menu actions record their source (`thunk/source`) for balloons, shortcuts and check marks |
 | curried `(define ((f ...) ...) ...)` | needs `(ice-9 curried-definitions)` | imported in every TeXmacs module |
+| `scm_to_latin1_stringn` copies all bytes | stops at the first zero byte | copied by hand in `guile_tm.cpp` |
+| `lazy-keyboard`, `lazy-format`, `lazy-input-converter` inside a false `when` do nothing | registered anyway, as the macro is expanded with the `when` | they register at run time |
 | macros expanded when code first runs | expanded when a file loads | see below |
 
 ### Eager macro expansion
@@ -188,7 +197,13 @@ them).
 - [x] Compile the Scheme code.
 - [ ] Recompile only what changed: today any change to a TeXmacs `.scm`
   file invalidates the whole cache.
-- [ ] Exercise more of the editor: plugins, file formats, LaTeX export.
+- [x] Plugins, sessions, GnuPG, wallet, printing and PDF export.
+- [ ] Installable Mac app: `packages/macos` only knows about Guile 1.8. The app
+  has to contain libguile, Guile's own Scheme files and their compiled versions,
+  and set `GUILE_AUTO_COMPILE=0` itself.
+- [ ] Longer editing sessions, the client/server mode, other file formats.
+- [ ] Drop Guile 1.8: the `tm-guile188` submodule, the code only it needs, and
+  the `SCHEME_IMPL` switch.
 - [ ] Clean up: the `when` from `abbrevs` overrides Guile's core `when` in every
   module, which prints a warning per module.
 

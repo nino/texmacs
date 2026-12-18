@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Stand-in for macOS's "security -i": keeps passwords in $FAKE_KEYCHAIN."""
+import json, os, shlex, sys
+path = os.environ["FAKE_KEYCHAIN"]
+store = json.load(open(path)) if os.path.exists(path) else {}
+status = 0
+for line in sys.stdin:
+    args = shlex.split(line)
+    if not args: continue
+    opts = {a: b for a, b in zip(args[1:], args[2:]) if a in ("-a", "-s", "-p")}
+    key = opts.get("-a", "") + "/" + opts.get("-s", "")
+    if args[0] == "add-generic-password": store[key] = opts["-p"]
+    elif key not in store: status = 44
+    elif args[0] == "delete-generic-password": del store[key]
+    elif args[0] == "find-generic-password":
+        sys.stderr.write('password: "%s"\n' % store[key])
+json.dump(store, open(path, "w"))
+sys.exit(status)
