@@ -30,9 +30,9 @@
   ("< var" "")
   ("> var" "")
   ("`" "<#2018>")
-  ("'" (insert-apostrophe #f))
+  ("'" (insert-single-quote))
   ("` var" "`")
-  ("' var" (insert-apostrophe #t))
+  ("' var" "'")
 
   ("< <" "")
   ("< < var" "<less><less>")

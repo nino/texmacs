@@ -35,101 +35,137 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Quotes
+;;
+;; The " and ' keys insert an opening quote where a quotation can start (at
+;; the start of a paragraph, or after a space, an opening bracket, a dash or
+;; another opening quote) and a closing quote everywhere else.  With automatic
+;; brackets on, an opening quote comes with its closing quote, and typing the
+;; closing quote when it is the next character steps over it.
+;;
+;; The ' key inserts the apostrophe (U+2019) right after a letter, so that
+;; "don't" never gets an opening quote or a pair.  In English the apostrophe
+;; is also the closing single quote; in languages whose closing single quote
+;; is another character, that one is used only while a single quotation is
+;; open.  Strings are in the Cork encoding, in which the bytes 13-22 are
+;; quotes and dashes: they are written below as (cork n).
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (open-quotes-on lan)
-  (with l (list #\space #\( #\[ #\{ #\- #\/ #\\)
-    (if (in? lan (list "british" "english")) l
-        (cons #\' l))))
+(define (cork n) (string (integer->char n)))
 
-(define (close-quotes? lan)
-  (let* ((p (cursor-path))
-	 (t (tree->stree (path->tree (cDr p))))
-         (l (open-quotes-on lan)))
-    (if (string? t)
-	(and (!= t "")
-	     (!= (cAr p) 0)
-	     (nin? (string-ref t (- (cAr p) 1)) l))
-	(> (cAr p) 0))))
+(define (quote-language)
+  (if (== quoting-style "default") (get-env "language") quoting-style))
 
-(define (open-quotes lan)
-  (cond ((== lan "none") (insert "\""))
-	((== lan "danish") (insert ""))
-	((== lan "dutch") (insert ""))
-	((== lan "french") (insert " "))
-	((== lan "german") (insert ""))
-	((== lan "spanish") (insert ""))
-	((== lan "swiss") (insert ""))
-	((== lan "polish") (insert ""))
-	(else (insert ""))))
+;; Opening and closing double quotes, and what goes between them in a pair
+(define (double-quotes lan)
+  (cond ((== lan "none") (list "\"" "\""))
+        ((== lan "danish") (list (cork 17) (cork 17)))
+        ((== lan "dutch") (list (cork 18) (cork 17)))
+        ((== lan "french") (list (string-append (cork 19) " ")
+                                 (string-append " " (cork 20))))
+        ((== lan "german") (list (cork 18) (cork 16)))
+        ((== lan "spanish") (list (cork 19) (cork 20)))
+        ((== lan "swiss") (list (cork 20) (cork 19)))
+        ((== lan "polish") (list (cork 18) (cork 17)))
+        (else (list (cork 16) (cork 17)))))
 
-(define (close-quotes lan)
-  (cond ((== lan "none") (insert "\""))
-	((== lan "danish") (insert ""))
-	((== lan "dutch") (insert ""))
-	((== lan "french") (insert " "))
-	((== lan "german") (insert ""))
-	((== lan "spanish") (insert ""))
-	((== lan "swiss") (insert ""))
-	((== lan "polish") (insert ""))
-	(else (insert ""))))
+(define (single-quotes lan)
+  (cond ((== lan "none") (list "'" "'"))
+        ((== lan "danish") (list (cork 15) (cork 14)))
+        ((== lan "french") (list (cork 14) (cork 15)))
+        ((== lan "german") (list "<#201A>" "<#2018>"))
+        ((== lan "swiss") (list (cork 15) (cork 14)))
+        ((== lan "polish") (list "<#201A>" "<#2019>"))
+        (else (list "<#2018>" "<#2019>"))))
 
-(define (insert-quote-both lan)
-  (cond ((== lan "none") (insert "\""))
-	((== lan "danish") (insert-go-to "" '(1)))
-	((== lan "dutch") (insert-go-to "" '(1)))
-	((== lan "french") (insert-go-to "  " '(2)))
-	((== lan "german") (insert-go-to "" '(1)))
-	((== lan "spanish") (insert-go-to "" '(1)))
-	((== lan "swiss") (insert-go-to "" '(1)))
-	((== lan "polish") (insert-go-to "" '(1)))
-	(else (insert-go-to "" '(1)))))
+(define apostrophe "<#2019>")
 
-(define (insert-quote-sub lan)
-  (cond (auto-close-brackets? (insert-quote-both lan))
-	((close-quotes? lan) (close-quotes lan))
-	(else (open-quotes lan))))
+(define (quote-openers lan)
+  (append (list " " "(" "[" "{" "-" "/" "\\" "<nbsp>"
+                (cork 13) (cork 14) (cork 16) (cork 18) (cork 19)
+                (cork 21) (cork 22) "`" "<#2018>" "<#201A>")
+          (if (in? lan (list "british" "english" "none")) '() (list "'"))))
+
+;; Can a quotation start at the cursor?
+(define (quote-opens? lan)
+  (with b (before-cursor)
+    (or (not b) (and (string? b) (in? b (quote-openers lan))))))
+
+(define (after-letter?)
+  (with b (before-cursor)
+    (and (string? b) (== (string-length b) 1)
+         (with c (string-ref b 0)
+           (or (char-alphabetic? c) (char-numeric? c)
+               (>= (char->integer c) 128))))))
+
+(define (insert-quote-pair open close)
+  (insert-go-to (string-append open close) (list (string-length open))))
+
+;; Insert close, or step over it if it is already the next thing.  The pairs
+;; of French quotes have a space inside them, which is stepped over too.
+(define (insert-quote-close close)
+  (let* ((p (cursor-path*))
+         (t (path->tree (cDr p)))
+         (i (cAr p))
+         (s (and (tree-atomic? t) (tree->string t)))
+         (n (string-length close)))
+    (if (and auto-close-brackets? s
+             (<= (+ i n) (string-length s))
+             (== (substring s i (+ i n)) close))
+        (go-to (rcons (cDr p) (+ i n)))
+        (insert close))))
+
+(define (insert-quote-sub open close lan)
+  (cond ((== lan "none") (insert open))
+        ((not (quote-opens? lan)) (insert-quote-close close))
+        (auto-close-brackets? (insert-quote-pair open close))
+        (else (insert open))))
 
 (tm-define (insert-quote)
-  (if (== quoting-style "default")
-      (insert-quote-sub (get-env "language"))
-      (insert-quote-sub quoting-style)))
+  (with lan (quote-language)
+    (with q (double-quotes lan)
+      (insert-quote-sub (car q) (cadr q) lan))))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Smart apostrophes (or closing single quotes when appropriate)
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Is a single quotation open, between the start of the paragraph and the
+;; cursor?  Only looks at the text around the cursor and its neighbours in
+;; the same concat.
+(define (open-before? s i open close)
+  (let* ((o (string-search-backwards open i s))
+         (c (string-search-backwards close i s)))
+    (cond ((>= o 0) (or (< c 0) (< c o)))
+          ((>= c 0) 'closed)
+          (else #f))))
 
-(define (find-opening-quote* s i)
-  (let* ((open  (string-search-backwards "<#2018>" i s))
-         (close (string-search-backwards "<#2019>" i s)))
-    (and (>= open 0) (or (< close 0) (< close open)) open)))
+(define (single-quotation-open? open close)
+  (let* ((p (cursor-path))
+         (t (path->tree (cDr p)))
+         (u (tree-up t)))
+    (define (in-string x i)
+      (and (tree-atomic? x) (open-before? (tree->string x) i open close)))
+    (define (from k i)
+      (with r (in-string (tree-ref u k) i)
+        (cond ((== r 'closed) #f)
+              (r #t)
+              ((> k 0)
+               (with y (tree-ref u (- k 1))
+                 (from (- k 1) (if (tree-atomic? y)
+                                   (string-length (tree->string y))
+                                   0))))
+              (else #f))))
+    (if (and u (tree-is? u 'concat))
+        (from (tree-index t) (cAr p))
+        (== (in-string t (cAr p)) #t))))
 
-(define (find-opening-quote t i j)
-  (cond ((and (string? (tm-ref t i))
-              (find-opening-quote* (tm-ref t i) j)) #t)
-        ((and (string? (tm-ref t i))
-              (>= (string-search-forwards "<#2019>" 0 (tm-ref t i)) 0)) #f)
-        ((and (> i 0)
-              (let* ((s (tm-ref t (- i 1)))
-                     (n (if (string? s) (string-length s) 0)))
-                (find-opening-quote t (- i 1) n))) #t)
-        (else #f)))
-
-(define (search-opening-quote)
-  (cond ((and (tree-up (cursor-tree))
-              (tm-func? (tree-up (cursor-tree)) 'concat))
-         (find-opening-quote (tm->stree (tree-up (cursor-tree)))
-                             (tree-index (cursor-tree))
-                             (cAr (cursor-path))))
-        ((tm-atomic? (cursor-tree))
-         (find-opening-quote* (tm->stree (cursor-tree))
-                              (cAr (cursor-path))))
-        (else #f)))
-
-(tm-define (insert-apostrophe flag?)
-  (if (xor flag? (nnot (search-opening-quote)))
-      (insert "<#2019>")
-      (insert "'")))
+(tm-define (insert-single-quote)
+  (let* ((lan (quote-language))
+         (q (single-quotes lan))
+         (open (car q))
+         (close (cadr q)))
+    (cond ((== lan "none") (insert "'"))
+          ((and (after-letter?)
+                (or (== close apostrophe)
+                    (not (single-quotation-open? open close))))
+           (insert-quote-close apostrophe))
+          (else (insert-quote-sub open close lan)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Bracket routines
