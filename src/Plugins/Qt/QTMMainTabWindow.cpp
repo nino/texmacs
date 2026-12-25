@@ -634,6 +634,8 @@ bool QTMMainTabWindow::eventFilter(QObject *obj, QEvent *event) {
   return QMainWindow::eventFilter(obj, event);
 }
 
+bool QTMMainTabWindow::holdWindows = false;
+
 void QTMMainTabWindow::showWidget(QTMMainTab *widget) {
   if (widget == nullptr || mTabBar == nullptr || mStackedLayout == nullptr) return;
 
@@ -661,8 +663,10 @@ void QTMMainTabWindow::showWidget(QTMMainTab *widget) {
   // whose handler expects the page to be in the stack already.
   mStackedLayout->addWidget(widget);
   const int tabIndex = mTabBar->addTab(widget->windowIcon(), widget->tabTitle());
-  mTabBar->setCurrentIndex(tabIndex);
-  mStackedLayout->setCurrentWidget(widget);
+  if (!holdWindows) {
+    mTabBar->setCurrentIndex(tabIndex);
+    mStackedLayout->setCurrentWidget(widget);
+  }
 
   
     connect(widget, &QTMMainTab::windowOrTabClosed,
@@ -701,7 +705,7 @@ void QTMMainTabWindow::showWidget(QTMMainTab *widget) {
   updateWindowTitle();
 
   // On macOS, new tab windows are only shown together with their first tab
-  if (!isVisible()) show();
+  if (!isVisible() && !holdWindows) show();
 }
 
 QTMMainTab *QTMMainTabWindow::currentTab() const {

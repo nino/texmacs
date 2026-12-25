@@ -32,7 +32,7 @@ cp $root/packages/macos/PkgInfo $app/Contents/
 cp $root/packages/macos/{Assets.car,TeXmacs-document.icns} $res/
 ditto $root/src/Plugins/Cocoa/English.lproj $res/English.lproj
 rsync -a --exclude CMakeFiles --exclude CMakeLists.txt \
-  --exclude cmake_install.cmake $build/TeXmacs/ $tm/
+  --exclude cmake_install.cmake --exclude /compiled $build/TeXmacs/ $tm/
 for x in $build/plugins/*/tm_*(N*); do  # compiled programs of plugins
   mkdir -p $tm/plugins/${x:h:t}/bin; cp $x $tm/plugins/${x:h:t}/bin/
 done
@@ -109,6 +109,19 @@ if [[ -d $res/share/guile ]]; then  # compile TeXmacs' Scheme files
   grep -a "^not compiled" $log || true
   ditto $tmp/cache/guile/ccache/*/texmacs$tm $tm/compiled
   cp $tmp/signature $tm/compiled/
+
+  # The environments of the usual styles, which take up to a second to compute
+  mkdir -p $tmp/home2 $tm/compiled/styles
+  ( export TEXMACS_HOME_PATH=$tmp/home2 TEXMACS_PATH=$tm
+    export QT_QPA_PLATFORM=offscreen
+    $app/Contents/MacOS/TeXmacs -x \
+      "(load \"$root/packages/macos/compute-styles.scm\")" -q ) > $log 2>&1 || true
+  cp $tmp/home2/system/cache/__*__ $tm/compiled/styles/ ||
+    { tail -30 $log; echo "cannot compute the styles" >&2; exit 1 }
+  LC_ALL=C sed -i '' "s|$tm/|@TEXMACS_PATH@/|g" $tm/compiled/styles/*  # the app can move
+  if grep -alF -e $tmp -e $app $tm/compiled/styles/*; then
+    echo "these styles depend on where they were computed" >&2; exit 1
+  fi
   codesign --force --deep -s - $app 2> $log || { cat $log; exit 1 }
 fi
 

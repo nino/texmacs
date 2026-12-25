@@ -837,6 +837,12 @@ texmacs_entrypoint (int argc, char** argv) {
     QApplication::setStyle("fusion");
 #endif
 #endif
+#ifdef OS_MACOS
+    {
+      c_string compiled (get_env ("TEXMACS_PATH") * "/compiled/progs");
+      mac_prepare_files (compiled);
+    }
+#endif
     qtmapp= new QTMApplication (argc, argv);
 #ifdef OS_MACOS
     mac_prepare_fonts ();
@@ -869,6 +875,9 @@ texmacs_entrypoint (int argc, char** argv) {
     qtmcoreapp= new QTMCoreApplication (argc, argv);
   else
     ((QTMApplication*)qtmapp)->load();
+#ifdef OS_MACOS
+  if (!headless_mode) mac_prepare_menus ();
+#endif
 #endif
   startup_mark ("Qt theme");
 

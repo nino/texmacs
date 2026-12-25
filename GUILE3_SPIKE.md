@@ -265,5 +265,35 @@ What made the difference:
 
 `TEXMACS_STARTUP_TRACE=1` prints how long each step takes (macOS only).
 
-What is left is spread out: macOS and Qt need about 0.12 s before TeXmacs can show
-anything, and the rest is Guile, the menus and typesetting the document.
+#### Several documents, with cold caches
+
+Time until all documents of the previous session are back, for four documents
+opened as Finder does it (medians):
+
+| | Before | After: typing works | After: all windows shown |
+| --- | --- | --- | --- |
+| Caches deleted | 2.1 s | 0.74 s | 0.83 s |
+| Same, and the app's files not in memory | 2.2 s | 0.87 s | 0.96 s |
+| Caches present | 0.8 to 1.0 s | 0.67 s | 0.77 s |
+
+"Before" is the version of the table above, until its windows were shown. Memory
+was emptied file by file, so a start after a reboot may be slower.
+
+- The app ships with the environments of the usual styles
+  (`packages/macos/compute-styles.scm`), which take up to a second to compute.
+  They are not used if the user has own styles, packages or plug-ins.
+- The window in front is shown first, then the others behind it, one at a time
+  (`show_hidden_window`). Those get their menus afterwards (`menus_pending`).
+- Chinese, Japanese and Korean fonts are only looked for when a document needs
+  them, and the size of a font file and its number of fonts are read only once.
+- Qt starts to watch the theme files after three seconds: macOS sometimes needs
+  150 ms before it watches a file.
+- Compiled Scheme files are mapped into memory (`load_compiled_file`), after they
+  have been read ahead in the background (`mac_prepare_files`).
+
+`TEXMACS_STARTUP_TRACE=key` also types a letter as soon as a document has the
+focus, to measure when the user can start typing.
+
+What is left is spread out: macOS and Qt need about 0.15 s before TeXmacs can do
+anything, and the rest is Guile, the menus, making and showing windows, reading
+the styles, the list of fonts (only without caches) and typesetting.

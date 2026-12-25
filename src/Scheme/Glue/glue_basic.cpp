@@ -10647,19 +10647,6 @@ tmg_window_focus (tmscm arg1) {
 }
 
 tmscm
-tmg_window_raise (tmscm arg1) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "window-raise");
-
-  url in1= tmscm_to_url (arg1);
-
-  // TMSCM_DEFER_INTS;
-  window_raise (in1);
-  // TMSCM_ALLOW_INTS;
-
-  return TMSCM_UNSPECIFIED;
-}
-
-tmscm
 tmg_switch_to_window (tmscm arg1) {
   TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "switch-to-window");
 
@@ -12095,7 +12082,6 @@ initialize_glue_basic () {
   tmscm_install_procedure ("window-to-buffer",  tmg_window_to_buffer, 1, 0, 0);
   tmscm_install_procedure ("window-set-buffer",  tmg_window_set_buffer, 2, 0, 0);
   tmscm_install_procedure ("window-focus",  tmg_window_focus, 1, 0, 0);
-  tmscm_install_procedure ("window-raise",  tmg_window_raise, 1, 0, 0);
   tmscm_install_procedure ("switch-to-window",  tmg_switch_to_window, 1, 0, 0);
   tmscm_install_procedure ("window-get-geometry-state",  tmg_window_get_geometry_state, 1, 0, 0);
   tmscm_install_procedure ("window-set-geometry-state",  tmg_window_set_geometry_state, 2, 0, 0);

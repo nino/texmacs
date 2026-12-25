@@ -157,9 +157,12 @@ upgrade_family_name (string f) {
     t ("modern")= "roman";
     t ("cyrillic")= "roman";
     t ("rm-cyrillic")= "roman";
-    t ("sys-chinese")= default_chinese_font_name ();
-    t ("sys-japanese")= default_japanese_font_name ();
-    t ("sys-korean")= default_korean_font_name ();
+  }
+  // Finding these takes long, so only do it when they are needed
+  if (starts (f, "sys-") && !t->contains (f)) {
+    if (f == "sys-chinese") t (f)= default_chinese_font_name ();
+    else if (f == "sys-japanese") t (f)= default_japanese_font_name ();
+    else if (f == "sys-korean") t (f)= default_korean_font_name ();
   }
   if (t->contains (f)) return t[f];
   else return f;

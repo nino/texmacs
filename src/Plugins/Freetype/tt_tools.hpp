@@ -15,6 +15,7 @@
 
 void tt_dump (url u);
 scheme_tree tt_font_name (url u);
+int tt_nr_names (url u);
 url tt_unpack (string name);
 
 string find_attribute_value (array<string> a, string s);

@@ -18,6 +18,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#ifdef GUILE_D
+#include <fcntl.h>
+#ifndef OS_MINGW
+#include <sys/mman.h>
+#include <sys/stat.h>
+#endif
+#endif
   //#include "Glue/glue.hpp"
 
 #include "guile_tm.hpp"
@@ -651,6 +658,33 @@ initialize_smobs () {
 
 tmscm object_stack;
 
+#if defined(GUILE_D) && !defined(OS_MINGW)
+static SCM
+load_compiled_file (SCM name) {
+  // As (load-thunk-from-memory (get-bytevector-all port)), but without first
+  // copying the file through a port: that took half of the time.  Guile makes
+  // its own copy, so the file only has to stay mapped until then.
+  char* s= scm_to_locale_string (name);
+  int fd= open (s, O_RDONLY);
+  free (s);
+  struct stat st;
+  if (fd < 0) return SCM_BOOL_F;
+  if (fstat (fd, &st) != 0 || st.st_size == 0) { close (fd); return SCM_BOOL_F; }
+  void* p= mmap (NULL, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+  close (fd);
+  if (p == MAP_FAILED) return SCM_BOOL_F;
+  SCM bv= scm_pointer_to_bytevector (scm_from_pointer (p, NULL),
+                                     scm_from_size_t (st.st_size),
+                                     SCM_UNDEFINED, SCM_UNDEFINED);
+  static SCM load_thunk=
+    scm_permanent_object (scm_c_private_ref ("system vm loader",
+                                             "load-thunk-from-memory"));
+  SCM r= scm_call_1 (load_thunk, bv);
+  munmap (p, st.st_size);
+  return r;
+}
+#endif
+
 void
 initialize_scheme () {
   const char* init_prg =
@@ -737,6 +771,10 @@ initialize_scheme () {
   }
 #endif
   scm_c_eval_string (init_prg);
+#if defined(GUILE_D) && !defined(OS_MINGW)
+  scm_c_define_gsubr ("tm-load-compiled-file", 1, 0, 0,
+                      (scm_t_subr) load_compiled_file);
+#endif
   initialize_smobs ();
   initialize_glue ();
   object_stack= scm_lookup_string ("object-stack");

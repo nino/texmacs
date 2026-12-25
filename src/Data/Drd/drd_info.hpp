@@ -21,6 +21,7 @@ public:
   string name;
   rel_hashmap<tree_label,tag_info> info;
   hashmap<string,tree> env;
+  bool settled; // heuristic_init would change nothing for this env
 
 public:
   drd_info_rep (string name);
@@ -118,13 +119,14 @@ public:
   string get_child_long_name (tree t, int child);
 
   /* Heuristic initialization */
-  void set_environment (hashmap<string,tree> env);
+  void set_environment (hashmap<string,tree> env, bool settled= false);
   tree arg_access (tree t, tree arg, tree env, int& type, bool& found);
   bool heuristic_with_like (tree t, tree arg);
   bool heuristic_init_macro (string var, tree macro);
   bool heuristic_init_xmacro (string var, tree xmacro);
   bool heuristic_init_parameter (string var, string val);
   bool heuristic_init_parameter (string var, tree val);
+  bool heuristic_init_changes (hashmap<string,tree> env);
   void heuristic_init (hashmap<string,tree> env);
 
   friend class drd_info;

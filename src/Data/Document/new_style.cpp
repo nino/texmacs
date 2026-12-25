@@ -96,6 +96,29 @@ cache_file_name (tree t) {
   }
 }
 
+static url
+shipped_style (tree style) {
+  // A packaged TeXmacs comes with the environments of its own styles (see
+  // packages/macos/make-app.sh).  These cannot be used if the user has styles,
+  // packages or plug-ins, as any of these may replace a file of TeXmacs.
+  static bool tested= false, usable= false;
+  if (!tested) {
+    tested= true;
+    usable= is_directory (url ("$TEXMACS_PATH/compiled/styles"));
+    const char* own[3]= { "styles", "packages", "plugins" };
+    for (int i=0; i<3 && usable; i++) {
+      bool error_flag;
+      array<string> a=
+        read_directory (url ("$TEXMACS_HOME_PATH") * own[i], error_flag);
+      if (error_flag) continue;
+      for (int j=0; j<N(a); j++)
+        if (!starts (a[j], ".")) usable= false;
+    }
+  }
+  if (!usable) return url_none ();
+  return url ("$TEXMACS_PATH/compiled/styles", cache_file_name (style));
+}
+
 void
 style_invalidate_cache () {
   style_tree_cache= hashmap<string,tree> ();
@@ -134,8 +157,11 @@ style_get_cache (tree style, hashmap<string,tree>& H, tree& t, bool& f) {
   else {
     string s;
     url name ("$TEXMACS_HOME_PATH/system/cache", cache_file_name (style));
-    if (exists (name) && (!load_string (name, s, false))) {
+    if (!exists (name)) name= shipped_style (style);
+    if (!is_none (name) && exists (name) && !load_string (name, s, false)) {
       //cout << "loaded " << name << LF;
+      if (occurs ("@TEXMACS_PATH@", s))
+        s= replace (s, "@TEXMACS_PATH@", get_env ("TEXMACS_PATH"));
       tree p= scheme_to_tree (s);
       H= hashmap<string,tree> (UNINIT, p[0]);
       t= p[1];

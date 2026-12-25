@@ -21,9 +21,10 @@
 ******************************************************************************/
 
 drd_info_rep::drd_info_rep (string name2):
-  name (name2), info (tag_info ()), env (UNINIT) {}
+  name (name2), info (tag_info ()), env (UNINIT), settled (false) {}
 drd_info_rep::drd_info_rep (string name2, drd_info base):
-  name (name2), info (tag_info (), base->info), env (UNINIT) {}
+  name (name2), info (tag_info (), base->info), env (UNINIT),
+  settled (false) {}
 drd_info::drd_info (string name):
   rep (tm_new<drd_info_rep> (name)) {}
 drd_info::drd_info (string name, drd_info base):
@@ -789,8 +790,9 @@ drd_info_rep::get_env_descendant (tree t, path p, string var, tree val) {
 ******************************************************************************/
 
 void
-drd_info_rep::set_environment (hashmap<string,tree> env2) {
+drd_info_rep::set_environment (hashmap<string,tree> env2, bool settled2) {
   env= env2;
+  settled= settled2;
 }
 
 tree
@@ -1010,9 +1012,41 @@ drd_info_rep::heuristic_init_parameter (string var, tree val) {
   return (old_ti != info[l]);
 }
 
+bool
+drd_info_rep::heuristic_init_changes (hashmap<string,tree> env2) {
+  // Usually, only a few parameters differ from the environment for which the
+  // heuristics have been done.  This returns false if there is more to do.
+  if (!settled || N(env2) < N(env)) return false;
+  array<string> changed;
+  int common= 0;
+  iterator<string> it= iterate (env2);
+  while (it->busy ()) {
+    string var= it->next ();
+    tree   val= env2[var];
+    bool   old= env->contains (var);
+    if (old) common++;
+    if (old && strong_equal (env[var], val)) continue;
+    if (is_func (val, MACRO) || is_func (val, XMACRO)) {
+      if (!old || env[var] != val) return false;
+    }
+    else if (old && (is_func (env[var], MACRO) || is_func (env[var], XMACRO)))
+      return false;
+    else changed << var;
+  }
+  if (common != N(env)) return false;
+  set_environment (env2, true);
+  for (int i=0; i<N(changed); i++) {
+    tree val= env[changed[i]];
+    if (is_atomic (val)) (void) heuristic_init_parameter (changed[i], val->label);
+    else (void) heuristic_init_parameter (changed[i], val);
+  }
+  return true;
+}
+
 void
 drd_info_rep::heuristic_init (hashmap<string,tree> env2) {
   // time_t tt= texmacs_time ();
+  if (heuristic_init_changes (env2)) return;
   set_environment (env2);
   bool flag= true;
   int round= 0;
@@ -1037,5 +1071,6 @@ drd_info_rep::heuristic_init (hashmap<string,tree> env2) {
       flag= false;
     }
   }
+  settled= true;
   // cout << "--> " << (texmacs_time ()-tt) << "ms\n";
 }

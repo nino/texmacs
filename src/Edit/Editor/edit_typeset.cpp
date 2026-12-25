@@ -275,7 +275,7 @@ edit_typeset_rep::typeset_style_use_cache (tree style) {
   if (ok) {
     env->patch_env (H);
     ok= drd->set_locals (t);
-    drd->set_environment (H);
+    drd->set_environment (H, ok);
   }
   if (!ok) {
     //cout << "Typeset without cache " << style << LF;
@@ -284,7 +284,7 @@ edit_typeset_rep::typeset_style_use_cache (tree style) {
     drd= get_style_drd (style);
     style_set_cache (style, H, drd->get_locals ());
     env->patch_env (H);
-    drd->set_environment (H);
+    drd->set_environment (H, true);
   }
   use_modules (env->read (THE_MODULES));
 }

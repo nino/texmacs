@@ -51,6 +51,8 @@
 #include <QUrl>
 #include <QFileInfo>
 
+bool is_restoring_windows ();
+
 static long int QTMWcounter = 0; // debugging hack
 
 /*! Constructor.
@@ -95,7 +97,9 @@ QTMWidget::QTMWidget (QWidget* _parent, qt_widget _tmwid)
     debug_qt << "Creating " << from_qstring(objectName()) << " of widget "
              << (tm_widget() ? tm_widget()->type_as_string() : "NULL") << LF;
   //part 1/2 of the fix for 43373
-  if (!isEmbedded ())
+  //(when reopening several documents, only the one in front gets the focus:
+  //see open_windows_of_previous_session)
+  if (!isEmbedded () && !is_restoring_windows ())
     QApplication::postEvent(this, new QFocusEvent(QEvent::FocusIn, Qt::OtherFocusReason));
 }
 
@@ -170,7 +174,7 @@ QTMWidget::surfacePaintEvent (QPaintEvent *event, QWidget *surfaceWidget) {
   if (is_nil (tmwid) || !surface() || !tm_widget()->backingPixmap) return;
   if (checkDprChange()) return;
   static int painted= 0;
-  if (painted < 5) { painted++; startup_mark ("document painted"); }
+  if (painted < 9) { painted++; startup_mark ("document painted"); }
   QPainter p (surface());
   qreal pixel_ratio= lastPixelRatio;
   QRegion reg= event->region();

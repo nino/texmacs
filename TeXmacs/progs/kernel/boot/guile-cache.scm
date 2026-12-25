@@ -240,10 +240,13 @@
 ;; Not load-thunk-from-file: it maps constants read-only, but some TeXmacs code
 ;; modifies quoted lists, which works when interpreted
 (define (tm-cache-load-compiled go)
-  (let ((code (call-with-input-file go
-                (@ (ice-9 binary-ports) get-bytevector-all)
-                #:binary #t)))
-    (((@ (system vm loader) load-thunk-from-memory) code))))
+  (let ((thunk (and (defined? 'tm-load-compiled-file)
+                    (tm-load-compiled-file go))))
+    (if thunk (thunk)
+        (let ((code (call-with-input-file go
+                      (@ (ice-9 binary-ports) get-bytevector-all)
+                      #:binary #t)))
+          (((@ (system vm loader) load-thunk-from-memory) code))))))
 
 (define (tm-cache-load file)
   (if %load-hook (%load-hook file))

@@ -100,6 +100,9 @@ public:
     return gTopTabWindow.data();
   }
 
+  // While this is on, tabs are added without showing them
+  static bool holdWindows;
+
   void attachKeyboard();
 
   void registerBackButtonProvider(QWidget *provider,

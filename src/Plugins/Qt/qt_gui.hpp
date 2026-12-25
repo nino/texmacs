@@ -187,6 +187,7 @@ public:
   void update();
   void force_update();
   void need_update();
+  bool has_waiting_events () { return waiting_events.size () != 0; }
   void refresh_language();
   
   /* queued processing */

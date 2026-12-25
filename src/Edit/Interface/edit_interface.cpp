@@ -58,7 +58,7 @@ edit_interface_rep::edit_interface_rep ():
   last_change (texmacs_time()), last_update (last_change-1),
   last_event (texmacs_time()),
   anim_next (1.0e12),
-  full_screen (false), got_focus (false),
+  full_screen (false), got_focus (false), menus_pending (false),
   sh_s (""), sh_mark (0),
   pre_edit_skip (false), pre_edit_s (""), pre_edit_mark (0),
   popup_win (),
@@ -108,12 +108,8 @@ edit_interface_rep::suspend () {
 }
 
 void
-edit_interface_rep::resume () {
-  //cout << "Resume " << buf->buf->name << LF;
-  got_focus= true;
-  // Usually another document replaces this one before the window is shown.
-  // If not, open_windows_of_previous_session calls this function again
-  if (is_building_first_window ()) return;
+edit_interface_rep::build_menus () {
+  menus_pending= false;
   SERVER (menu_main ("(horizontal (link texmacs-menu))"));
   startup_mark ("menu bar");
   SERVER (menu_icons (0, "(horizontal (link texmacs-main-icons))"));
@@ -134,6 +130,17 @@ edit_interface_rep::resume () {
     SERVER (bottom_tools (1, "(vertical " * xdyn * ")"));
   }
   startup_mark ("side tools");
+}
+
+void
+edit_interface_rep::resume () {
+  //cout << "Resume " << buf->buf->name << LF;
+  got_focus= true;
+  // Usually another document replaces this one before the window is shown.
+  // If not, open_windows_of_previous_session calls this function again
+  if (is_building_first_window ()) return;
+  if (is_restoring_windows ()) menus_pending= true;
+  else build_menus ();
   cur_sb= 2;
   env_change= env_change & (~THE_FREEZE);
   notify_change (THE_FOCUS + THE_EXTENTS);
@@ -643,6 +650,7 @@ edit_interface_rep::change_time () {
 
 void
 edit_interface_rep::update_menus () {
+  menus_pending= false;
   SERVER (menu_main ("(horizontal (link texmacs-menu))"));
   SERVER (menu_icons (0, "(horizontal (link texmacs-main-icons))"));
   SERVER (menu_icons (1, "(horizontal (link texmacs-mode-icons))"));
@@ -698,6 +706,10 @@ edit_interface_rep::find_alt_selection_index
 
 void
 edit_interface_rep::apply_changes () {
+  // A document in the background that was just reopened: wait until the user
+  // can work in the front one
+  if (menus_pending && are_windows_pending ()) return;
+
   //cout << "Apply changes\n";
   //cout << "et= " << et << "\n";
   //cout << "tp= " << tp << "\n";

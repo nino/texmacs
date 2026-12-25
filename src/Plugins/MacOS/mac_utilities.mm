@@ -38,6 +38,11 @@
 #endif
 #endif
 
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <fts.h>
+#include <unistd.h>
+
 #ifdef QTTEXMACS
 #include <QApplication>
 #include <QFontDatabase>
@@ -68,6 +73,42 @@ mac_prepare_fonts () {
   dispatch_async (dispatch_get_global_queue (QOS_CLASS_USER_INITIATED, 0), ^{
     (void) QFontDatabase::hasFamily (QString ());
   });
+}
+
+void
+mac_prepare_files (const char* dir) {
+  // After a restart of the computer, the files of TeXmacs have to come from
+  // the disk.  Read the compiled Scheme files, the largest part of what is
+  // needed next, in the background, while macOS and Qt start.
+  // (No code of TeXmacs in here, as that is not thread-safe.)
+  char* root= strdup (dir);
+  dispatch_async (dispatch_get_global_queue (QOS_CLASS_USER_INITIATED, 0), ^{
+    char* const roots[]= { root, NULL };
+    FTS* fts= fts_open (roots, FTS_PHYSICAL | FTS_NOCHDIR, NULL);
+    while (FTSENT* e= (fts == NULL? NULL: fts_read (fts))) {
+      if (e->fts_info != FTS_F) continue;
+      int fd= open (e->fts_accpath, O_RDONLY);
+      if (fd < 0) continue;
+      struct radvisory ra= { 0, (int) e->fts_statp->st_size };
+      (void) fcntl (fd, F_RDADVISE, &ra);
+      close (fd);
+    }
+    if (fts != NULL) fts_close (fts);
+    free (root);
+  });
+}
+
+void
+mac_prepare_menus () {
+  // When the event loop starts, macOS loads its Writing Tools for the Edit
+  // menu, before it handles the first key.  Also do that in the background,
+  // but not while Qt loads its theme, which would wait for it.
+#if MAC_OS_X_VERSION_MAX_ALLOWED >= 150200
+  if (@available (macOS 15.2, *))
+    dispatch_async (dispatch_get_global_queue (QOS_CLASS_USER_INITIATED, 0), ^{
+      (void) [NSWritingToolsCoordinator isWritingToolsAvailable];
+    });
+#endif
 }
 
 void
@@ -606,6 +647,31 @@ mac_native_window (QWidget* widget) {
   if (top == nullptr) return nil;
   NSView* view= reinterpret_cast<NSView*> (top->winId ());
   return view == nil ? nil : [view window];
+}
+
+void
+mac_show_behind (QWidget* widget) {
+  // Show a window right behind the front window of TeXmacs, without giving it
+  // the focus.  Qt can only show it on top, so keep it transparent until it is
+  // at its place.
+  if (QGuiApplication::platformName () != "cocoa") {  // no macOS windows
+    QWidget* active= QApplication::activeWindow ();
+    widget->show ();
+    if (active != NULL) active->activateWindow ();
+    return;
+  }
+  NSWindow* front= nil;
+  for (NSWindow* w in [NSApp orderedWindows])
+    if ([w isVisible]) { front= w; break; }
+  qreal opacity= widget->windowOpacity ();
+  widget->setAttribute (Qt::WA_ShowWithoutActivating, true);
+  widget->setWindowOpacity (0);
+  widget->show ();
+  NSWindow* win= mac_native_window (widget);
+  if (win != nil && front != nil && win != front)
+    [win orderWindow: NSWindowBelow relativeTo: [front windowNumber]];
+  widget->setWindowOpacity (opacity);
+  widget->setAttribute (Qt::WA_ShowWithoutActivating, false);
 }
 
 void

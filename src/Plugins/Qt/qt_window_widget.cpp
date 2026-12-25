@@ -37,6 +37,9 @@ void gui_set_next_window_as_popup () {
 #include <QWindow>
 #include <QVariant>
 #include <QDockWidget>
+#ifdef OS_MACOS
+#include "../MacOS/mac_utilities.h"
+#endif
 
 /* Windows are created at their previous position, which is saved in
    user preferences.
@@ -273,6 +276,12 @@ qt_window_widget_rep::send (slot s, blackbox val) {
             qwid->hide ();
           }
         } else if (!app || !app->useTabWindow () || showAsPopup || !mainTab) {
+#ifdef OS_MACOS
+          if (QTMMainTabWindow::holdWindows && !showAsPopup) {
+            if (!qwid->isVisible ()) mac_show_behind (qwid);
+            break;
+          }
+#endif
           qwid->show ();
           qwid->raise ();
         } else if (QPointer<QTMMainTabWindow> tabWindow =

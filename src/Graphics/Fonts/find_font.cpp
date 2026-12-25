@@ -178,6 +178,19 @@ find_font_bis (tree t) {
     return math_font (t, fn, error_fn, 1.0, 1.0);
   }
 
+  if (N(t) == 6 && starts (t[0]->label, "sys-")) {
+    // Looking for these fonts takes long, so only do it if they are needed
+    string name;
+    if (t[0] == "sys-chinese") name= default_chinese_font_name ();
+    if (t[0] == "sys-japanese") name= default_japanese_font_name ();
+    if (t[0] == "sys-korean") name= default_korean_font_name ();
+    if (name != "") {
+      tree u= copy (t);
+      u[0]= name;
+      return find_font (u);
+    }
+  }
+
   if (!font_conversion->contains (t[0]->label)) {
     font_database_load ();
     if (is_tuple (t) && N(t) == 6) {

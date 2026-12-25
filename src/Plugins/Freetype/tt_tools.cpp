@@ -16,6 +16,8 @@
 
 #ifdef HAVE_STDINT_H
 #include <stdint.h>
+#include <stdio.h>
+#include <string.h>
 #define U8  uint8_t
 #define U16 uint16_t
 #define U32 uint32_t
@@ -89,6 +91,34 @@ int
 tt_nr_fonts (string tt) {
   if (!tt_is_collection (tt)) return 1;
   else return get_U32 (tt, 8);
+}
+
+int
+tt_nr_names (url u) {
+  // Same as N (tt_font_name (u)), but without reading the whole file
+  c_string name (concretize (u));
+  FILE* f= fopen (name, "rb");
+  if (f == NULL) return 0;
+  unsigned char b[12];
+  int nr= 0;
+  if (fread (b, 1, 12, f) == 12) {
+    bool coll= memcmp (b, "ttcf", 4) == 0;
+    int  n   = coll? (b[8] << 24) + (b[9] << 16) + (b[10] << 8) + b[11]: 1;
+    for (nr= 0; nr < n; nr++) {
+      long h= 0;
+      if (coll) {
+        if (fseek (f, 12 + 4 * (long) nr, SEEK_SET) != 0 ||
+            fread (b, 1, 4, f) != 4) { nr= 0; break; }
+        h= ((long) b[0] << 24) + (b[1] << 16) + (b[2] << 8) + b[3];
+      }
+      if (fseek (f, h, SEEK_SET) != 0 || fread (b, 1, 4, f) != 4 ||
+          (memcmp (b, "\0\1\0\0", 4) != 0 && memcmp (b, "OTTO", 4) != 0 &&
+           memcmp (b, "true", 4) != 0 && memcmp (b, "typ1", 4) != 0)) {
+        nr= 0; break; }
+    }
+  }
+  fclose (f);
+  return nr;
 }
 
 int

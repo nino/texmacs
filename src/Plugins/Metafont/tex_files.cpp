@@ -65,6 +65,10 @@ static url
 resolve_pfb (url name) {
   url r= resolve (the_pfb_path * name);
   if (!is_none (r)) return r;
+  // The EC fonts come with TeXmacs, and TeX has them under other names (cm-super;
+  // ecz* are other fonts): do not run a program for each size that does not exist
+  string s= as_string (name);
+  if (starts (s, "ec") && !starts (s, "ecz")) return r;
 #ifndef OS_WIN32 // The kpsewhich from MikTeX is bugged for pfb fonts
   if (get_setting ("KPSEWHICH") == "true") {
     string which= kpsewhich (as_string (name));

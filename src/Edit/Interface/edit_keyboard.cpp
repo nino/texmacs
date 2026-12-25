@@ -402,6 +402,7 @@ edit_interface_rep::handle_keypress (string key, time_t t) {
       call ("delayed-keyboard-press", object (gkey), object ((double) t));
     else
       call ("keyboard-press", object (gkey), object ((double) t));
+    startup_mark ("key handled");
     update_focus_loci ();
     if (!is_nil (focus_ids) && got_focus)
       call ("link-follow-ids", object (focus_ids), object ("focus"));
@@ -450,6 +451,7 @@ edit_interface_rep::handle_keyboard_focus (bool has_focus, time_t t) {
       return;
     }
     notify_change (THE_DECORATIONS);
+    if (menus_pending) build_menus ();
   }
   call ("keyboard-focus", object (has_focus), object ((double) t));
   if (has_focus)

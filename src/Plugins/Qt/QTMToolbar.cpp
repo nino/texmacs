@@ -156,6 +156,7 @@ QTMToolbar::updateToolbarMetrics () {
       QWidget* actionWidget = mLayout->itemAt(i)->widget();
       QToolButton* button = qobject_cast<QToolButton*> (actionWidget);
       if (!button) continue;
+      mSizedWithButtons= true;
       button->setIconSize (iconSize);
       if (button->icon().isNull()) {
         button->setContentsMargins (mToolbarMargin, mToolbarMargin,
@@ -184,6 +185,11 @@ void QTMToolbar::replaceActions (QList<QAction*>* src) {
   }
   setUpdatesEnabled (true);
   addRightSpacer();
+  // The height was determined while the tool bar was still empty, if the
+  // window was shown before its tool bars were made (as for the documents in
+  // the background when TeXmacs starts)
+  if (!mSizedWithButtons && testAttribute (Qt::WA_WState_Polished))
+    updateToolbarMetrics ();
   updateNavButtons();
 #endif // QT_VERSION >= 0x050000
 }
@@ -203,6 +209,11 @@ void QTMToolbar::replaceButtons (QList<QAction*>* src) {
   setUpdatesEnabled (true);
 
   addRightSpacer();
+  // The height was determined while the tool bar was still empty, if the
+  // window was shown before its tool bars were made (as for the documents in
+  // the background when TeXmacs starts)
+  if (!mSizedWithButtons && testAttribute (Qt::WA_WState_Polished))
+    updateToolbarMetrics ();
   updateNavButtons();
   
 #endif // QT_VERSION >= 0x050000
