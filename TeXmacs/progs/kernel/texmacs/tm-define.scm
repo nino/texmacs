@@ -261,7 +261,7 @@
            (set! temp-value
                  ,(if (null? cur-conds) nval
                       `(let ((former (lambda args (noop)))) ,nval)))
-           (eval '(define-public ,var temp-value) texmacs-user)
+           (tm-define-public! ',var temp-value)
            (ahash-set! tm-defined-table ',var (list ',nval))
            (ahash-set! tm-defined-module ',var
                        (list (module-name temp-module)))))
@@ -342,9 +342,8 @@
     (if (guile-d?)
         `(begin
            (tm-define ,macro-head ,@body)
-           (eval '(define-public-macro ,head
-                    ,(apply* (ca*r macro-head) head))
-                 texmacs-user))
+           (tm-define-public-macro! ',(car head)
+             (lambda ,(cdr head) ,(apply* (ca*r macro-head) head))))
         `(begin
            (tm-define ,macro-head ,@body)
            (set! temp-module (current-module))
@@ -381,12 +380,18 @@
 (define-public (not-define-option? item)
   (not (and (pair? item) (keyword? (car item)))))
 
-(define-public (lazy-define-one module opts name)
+;; The table is filled when the code runs and not when it is expanded, so that
+;; Guile 2+ can cache the expansion (see guile-cache.scm)
+(define-public (lazy-define-note module name)
   (let* ((old (ahash-ref lazy-define-table name))
          (new (if old (cons module old) (list module))))
-    (ahash-set! lazy-define-table name new))
+    (ahash-set! lazy-define-table name new)))
+
+(define-public (lazy-define-one module opts name)
   (with name-star (string->symbol (string-append (symbol->string name) "*"))
-    `(when (not (defined? ',name))
+    `(when (begin
+             (lazy-define-note ',module ',name)
+             (not (defined? ',name)))
        (tm-define (,name . args)
          ,@opts
          (let* ((m (resolve-module ',module))
@@ -401,7 +406,6 @@
            (apply r args))))))
 
 (define-public-macro (lazy-define module . names)
-  (expansion-not-cacheable!)
   (receive (opts real-names) (list-break names not-define-option?)
     `(begin
        ,@(map (lambda (name) (lazy-define-one module opts name)) names))))

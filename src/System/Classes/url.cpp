@@ -70,6 +70,10 @@
 #endif
 
 #include <ctype.h>
+#include <sys/stat.h>
+#ifndef OS_MINGW
+#include <unistd.h>
+#endif
 
 #ifdef OS_MINGW
 #define WINPATHS
@@ -1045,25 +1049,56 @@ resolve (url u, string filter) {
   
 }
 
+#if !defined(OS_MINGW) && !defined(OS_ANDROID)
+static bool
+is_program_name (url u) {
+  // A plain name such as pdf2ps: no path, wildcard or environment variable
+  if (!is_atomic (u)) return false;
+  string s= u->t->label;
+  if (N(s) == 0 || s == "." || s == "..") return false;
+  for (int i=0; i<N(s); i++)
+    if (!is_alpha (s[i]) && !is_digit (s[i]) &&
+        s[i] != '-' && s[i] != '_' && s[i] != '.' && s[i] != '+')
+      return false;
+  return true;
+}
+
+static url
+search_program (string name) {
+  // Look for a program in $PATH as a shell does.  This is called for dozens
+  // of programs while TeXmacs starts, and is about a thousand times faster
+  // than resolving the url $PATH/name.
+  string path= get_env ("PATH");
+  int start= 0;
+  for (int i=0; i<=N(path); i++)
+    if (i == N(path) || path[i] == ':') {
+      string dir= path (start, i);
+      start= i+1;
+      if (N(dir) == 0) continue;
+      if (dir[0] != '/') {
+        url r= resolve (url_system (dir) * url (name), "x");
+        if (!is_none (r)) return r;
+        continue;
+      }
+      c_string file (dir * "/" * name);
+      struct stat buf;
+      if (access (file, X_OK) == 0 &&
+          stat (file, &buf) == 0 && S_ISREG (buf.st_mode))
+        return url_system (dir) * url (name);
+    }
+  return url_none ();
+}
+#endif
+
 url
 resolve_in_path (url u) {
 #ifdef OS_ANDROID
   if (is_content (u)) return resolve (u, "x");
 #endif
-  if (use_which) {
-    string name = escape_sh (as_string (u));
-    string which= var_eval_system ("which " * name * " 2> /dev/null");
-    if (ends (which, name))
-      return which;
-    else if ((which != "") &&
-             (!occurs ("bin/which: ", which)) &&
-             (!starts (which, "which: ")) &&
-             (!starts (which, "no ")))
-      cout << "TeXmacs] " << which << "\n";
-  }
 #if defined(OS_MINGW) || defined(OS_ANDROID)
   return resolve ((url_path ("$TEXMACS_PATH/bin") | url_path ("$PATH")) * u, "x");
 #else
+  if (is_program_name (u)) return search_program (u->t->label);
   return resolve (url_path ("$PATH") * u, "x");
 #endif
 }

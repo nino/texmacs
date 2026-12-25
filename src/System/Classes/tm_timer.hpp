@@ -42,6 +42,9 @@ time_t raw_time ();
 time_t texmacs_time ();
 long   cpu_time_ms ();
 
+// Print the time since the process started, if $TEXMACS_STARTUP_TRACE is set
+void   startup_mark (const char* what);
+
 void   bench_start (string task);
 void   bench_cumul (string task);
 void   bench_end   (string task);

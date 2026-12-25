@@ -222,6 +222,17 @@ window_focus (url win) {
 }
 
 void
+window_raise (url win) {
+  // Make win the current window and bring it (or its tab) to the front
+  tm_window w= concrete_window (win);
+  if (w == NULL) return;
+  w->map ();
+  window_focus (win);
+  if (get_current_window () == win)
+    send_keyboard_focus (get_current_editor ());
+}
+
+void
 switch_to_window (url new_w) {
   url old_w= get_current_window ();
   if (new_w == old_w) return;
@@ -265,14 +276,53 @@ new_buffer_in_this_window (url name, tree doc) {
   switch_to_buffer (name);
 }
 
+// When TeXmacs starts, the first window stays hidden and without menus until
+// it shows a document of the previous session.  So the menus are built only
+// once, and there is no empty window before the document appears.
+static bool building_first_window= false;
+static url  hidden_first_window= url_none ();
+
+bool
+is_building_first_window () {
+  return building_first_window;
+}
+
+static void
+show_first_window () {
+  if (is_none (hidden_first_window)) return;
+  tm_window w= concrete_window (hidden_first_window);
+  hidden_first_window= url_none ();
+  if (w != NULL) w->map ();
+}
+
+void
+open_windows_of_previous_session () {
+  call ("delay-shortcuts");
+  building_first_window= true;
+  hidden_first_window= open_window ();
+  building_first_window= false;
+  url win= hidden_first_window;
+  url scratch= window_to_view (win);
+  eval ("(restore-session-at-startup)");
+  if (window_to_view (win) == scratch && !is_none (scratch)) {
+    // Nothing was opened in the first window, which still needs its menus
+    url cur= get_current_view ();
+    set_current_view (scratch);
+    view_to_editor (scratch) -> resume ();
+    set_current_view (cur);
+  }
+  show_first_window ();
+}
+
 url
 new_buffer_in_new_window (url name, tree doc, tree geom) {
+  show_first_window ();
   if (is_nil (concrete_buffer (name)))
     create_buffer (name, doc);
   url win= new_window (false, geom);
   window_set_view (win, get_passive_view (name), true);
   tm_window w= concrete_window (win);
-  if (w != NULL) w->map ();
+  if (w != NULL && !building_first_window) w->map ();
   return win;
 }
 

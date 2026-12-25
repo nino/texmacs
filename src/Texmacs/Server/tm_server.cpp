@@ -132,6 +132,7 @@ tm_server_rep::tm_server_rep ()
     idle_last_cpu_ms (0), idle_last_check_ms (0), idle_acc (0) {
   the_server= tm_new<server> (this);
   initialize_scheme ();
+  startup_mark ("Scheme glue");
   gui_interpose (texmacs_interpose_handler);
   set_wait_handler (texmacs_wait_handler);
   if (is_none (tm_init_file))

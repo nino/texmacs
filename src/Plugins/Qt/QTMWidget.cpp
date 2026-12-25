@@ -169,6 +169,8 @@ QTMWidget::surfacePaintEvent (QPaintEvent *event, QWidget *surfaceWidget) {
   (void) surfaceWidget;
   if (is_nil (tmwid) || !surface() || !tm_widget()->backingPixmap) return;
   if (checkDprChange()) return;
+  static int painted= 0;
+  if (painted < 5) { painted++; startup_mark ("document painted"); }
   QPainter p (surface());
   qreal pixel_ratio= lastPixelRatio;
   QRegion reg= event->region();

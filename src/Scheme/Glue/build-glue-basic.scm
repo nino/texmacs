@@ -875,6 +875,7 @@
   (window-to-buffer window_to_buffer (url url))
   (window-set-buffer window_set_buffer (void url url))
   (window-focus window_focus (void url))
+  (window-raise window_raise (void url))
   (switch-to-window switch_to_window (void url))
   (window-get-geometry-state window_get_geometry_state (string url))
   (window-set-geometry-state window_set_geometry_state (void url string))

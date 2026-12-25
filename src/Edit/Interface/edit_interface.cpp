@@ -111,11 +111,16 @@ void
 edit_interface_rep::resume () {
   //cout << "Resume " << buf->buf->name << LF;
   got_focus= true;
+  // Usually another document replaces this one before the window is shown.
+  // If not, open_windows_of_previous_session calls this function again
+  if (is_building_first_window ()) return;
   SERVER (menu_main ("(horizontal (link texmacs-menu))"));
+  startup_mark ("menu bar");
   SERVER (menu_icons (0, "(horizontal (link texmacs-main-icons))"));
   SERVER (menu_icons (1, "(horizontal (link texmacs-mode-icons))"));
   SERVER (menu_icons (2, "(horizontal (link texmacs-focus-icons))"));
   SERVER (menu_icons (3, "(horizontal (link texmacs-extra-icons))"));
+  startup_mark ("tool bars");
   array<url> a= buffer_to_windows (buf->buf->name);
   if (N(a) > 0) {
     string win = "(string->url \"" * as_string (a[0]) * "\")";
@@ -128,6 +133,7 @@ edit_interface_rep::resume () {
     SERVER (bottom_tools (0, "(vertical " * bdyn * ")"));
     SERVER (bottom_tools (1, "(vertical " * xdyn * ")"));
   }
+  startup_mark ("side tools");
   cur_sb= 2;
   env_change= env_change & (~THE_FREEZE);
   notify_change (THE_FOCUS + THE_EXTENTS);
@@ -833,6 +839,7 @@ edit_interface_rep::apply_changes () {
     typeset_invalidate_env ();
     SI x1, y1, x2, y2;
     typeset (x1, y1, x2, y2);
+    startup_mark ("document typeset");
     invalidate (x1- 2*pixel, y1- 2*pixel, x2+ 2*pixel, y2+ 2*pixel);
     // check_data_integrety ();
     the_ghost_cursor()= eb->find_check_cursor (tp);

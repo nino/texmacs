@@ -147,7 +147,13 @@
         (set! opened (cons (url->string (entry-url e)) opened))
         (when (entry-ref e 'current)
           (set! focus win))))
-    (when focus (window-focus focus))))
+    (when focus
+      (window-focus focus)
+      (when (> (length opened) 1)
+        (window-raise focus)
+        ;; Again when the windows have been shown, as each of them asked for
+        ;; the keyboard focus
+        (delayed (:pause 200) (window-raise focus))))))
 
 (tm-define (restore-session-at-startup)
   (:synopsis "Reopen the documents and windows of the previous session")

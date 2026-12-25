@@ -509,9 +509,12 @@
     (and pred? (pred? doc))))
 
 (define-public (format-from-suffix suffix)
-  (lazy-format-force)
-  (with fm (ahash-ref format-mime (locase-all suffix))
-    (if fm fm "generic")))
+  ;; Do not load all formats just to open a TeXmacs file at startup
+  (if (in? suffix '("tm" "ts" "tp")) "texmacs"
+      (begin
+        (lazy-format-force)
+        (with fm (ahash-ref format-mime (locase-all suffix))
+          (if fm fm "generic")))))
 
 (define-public (format-determine body suffix)
   (lazy-format-force)

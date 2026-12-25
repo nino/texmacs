@@ -21,6 +21,8 @@
 #define extend CARBON_extends // avoid name collision
 #include "Cocoa/mac_cocoa.h"
 #include <Carbon/Carbon.h>
+#include <dispatch/dispatch.h>
+#include <QuartzCore/QuartzCore.h>
 #include <crt_externs.h>
 #include "HIDRemote.h"
 #undef extend
@@ -38,6 +40,7 @@
 
 #ifdef QTTEXMACS
 #include <QApplication>
+#include <QFontDatabase>
 #include <QKeyEvent>
 #include <QString>
 #include <QMainWindow>
@@ -55,6 +58,24 @@
 #define NSKeyDownMask NSEventMaskKeyDown
 #define NSKeyUpMask NSEventMaskKeyUp
 #endif
+
+void
+mac_prepare_fonts () {
+  // Qt makes a list of all fonts before it shows its first text, which takes
+  // 60 ms or more if there are many.  Do that early and in the background.
+  // This only runs code of Qt and macOS, as TeXmacs' own is not thread-safe;
+  // if the list is needed before it is ready, Qt waits for it.
+  dispatch_async (dispatch_get_global_queue (QOS_CLASS_USER_INITIATED, 0), ^{
+    (void) QFontDatabase::hasFamily (QString ());
+  });
+}
+
+void
+mac_display_windows () {
+  // Draw new windows now, instead of after the other things that macOS does
+  // when the event loop starts
+  [CATransaction flush];
+}
 
 bool 
 mac_alternate_startup () {

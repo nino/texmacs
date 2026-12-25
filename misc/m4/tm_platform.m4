@@ -166,7 +166,7 @@ AC_DEFUN([TM_PLATFORM],[
       CONFIG_CXXFLAGS="-I${prefix}/include"
       CONFIG_CXXOPTIMIZE="-O2 -mfpmath=sse -msse2"
       CONFIG_BSHARED=""
-      CONFIG_BFLAGS="-framework Cocoa -framework IOKit"
+      CONFIG_BFLAGS="-framework Cocoa -framework IOKit -framework QuartzCore"
       CONFIG_BPATH=""
       CONFIG_SO="dylib"
       CONFIG_LIB_PATH="DYLD_LIBRARY_PATH"

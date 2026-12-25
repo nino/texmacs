@@ -1341,8 +1341,10 @@ command_queue::exec_pending () {
   // Pass 1: immediate commands (scheduled via exec(), not exec_pause())
   for (int i = 0; i < n; i++) {
     time_t dt = batch_now - b[i];
-    if (dt >= 1000000000)
+    if (dt >= 1000000000) {
       (void) call (a[i]);
+      startup_mark ("command");
+    }
     else if (dt >= 0)
       bg_idx << i;
   }

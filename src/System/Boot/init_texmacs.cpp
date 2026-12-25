@@ -18,6 +18,8 @@
 #include "drd_std.hpp"
 #include "language.hpp"
 #include <unistd.h>
+#include <errno.h>
+#include <signal.h>
 #ifdef OS_MINGW
 #include <time.h>
 #include <direct.h>
@@ -25,7 +27,6 @@
 
 tree texmacs_settings = tuple ();
 int  install_status   = 0;
-bool use_which        = false;
 bool use_locate       = false;
 
 extern void setup_tex (); // from Plugins/Metafont/tex_init.cpp
@@ -59,9 +60,28 @@ get_env_path (string which, url def) {
 
 static url
 plugin_path (string which) {
-  url base= "$TEXMACS_HOME_PATH:/etc/TeXmacs:$TEXMACS_PATH:/usr/share/TeXmacs";
-  url search= base * "plugins" * url_wildcard ("*") * which;
-  return expand (complete (search, "r"));
+  // The url base * "plugins" * url_wildcard ("*") * which, completed; but
+  // TeXmacs asks for about ten folders at startup, so list the plugins once
+  static array<url> plugins;
+  static bool listed= false;
+  if (!listed) {
+    listed= true;
+    array<url> bases;
+    bases << url ("$TEXMACS_HOME_PATH") << url_system ("/etc/TeXmacs")
+          << url ("$TEXMACS_PATH") << url_system ("/usr/share/TeXmacs");
+    for (int i=0; i<N(bases); i++) {
+      url base= url_system (concretize (bases[i] * "plugins"));
+      bool error_flag;
+      array<string> a= read_directory (base, error_flag);
+      if (error_flag) continue;
+      for (int j=0; j<N(a); j++)
+        if (a[j] != "." && a[j] != "..") plugins << base * a[j];
+    }
+  }
+  url r= url_none ();
+  for (int i=N(plugins)-1; i>=0; i--)
+    if (is_of_type (plugins[i] * which, "r")) r= (plugins[i] * which) | r;
+  return r;
 }
 
 scheme_tree
@@ -146,9 +166,15 @@ url_temp_dir () {
 
 bool
 process_running (int pid) {
+#ifdef OS_MINGW
   string cmd= "ps -p " * as_string (pid);
   string ret= eval_system (cmd);
   return occurs ("texmacs", ret) && occurs (as_string (pid), ret);
+#else
+  // Any running program with this number counts: at worst, an old temporary
+  // folder is kept a bit longer
+  return pid > 0 && (kill (pid, 0) == 0 || errno == EPERM);
+#endif
 }
 
 static void
@@ -156,11 +182,14 @@ clean_temp_dirs () {
   bool err= false;
   array<string> a= read_directory (main_tmp_dir, err);
 #ifndef OS_MINGW
+  string old;
   for (int i=0; i<N(a); i++)
     if (is_int (a[i]))
       if (!process_running (as_int (a[i])))
         if (a[i] != as_string ((int) getpid ()))
-          system ("rm -rf", url (main_tmp_dir) * url (a[i]));
+          old << " " << sys_concretize (url (main_tmp_dir) * url (a[i]));
+  // Do not wait for this: it only frees disk space
+  if (old != "") system ("rm -rf" * old * " &");
 #else
   /* delete the directories after 7 days */
   time_t ts = as_int (basename (url_temp_dir_sub ())) - (3600 * 24 * 7 );
@@ -398,12 +427,6 @@ init_env_vars () {
 
 static void
 init_misc () {
-  // Test whether 'which' works
-#ifdef OS_MINGW
-  use_which = false;
-#else
-  use_which = (var_eval_system ("which texmacs 2> /dev/null") != "");
-#endif
   //string loc= var_eval_system ("locate bin/locate 2> /dev/null");
   //use_locate= (search_forwards ("bin/locate", loc) > 0);
 

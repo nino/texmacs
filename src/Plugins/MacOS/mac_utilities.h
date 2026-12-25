@@ -14,6 +14,8 @@
 #include "string.hpp"
 
 bool mac_alternate_startup();
+void mac_prepare_fonts ();
+void mac_display_windows ();
 
 void mac_begin_remote();
 void mac_end_remote();

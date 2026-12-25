@@ -20,6 +20,7 @@
 class patch;
 
 void start_scheme (int argc, char** argv, void (*call_back) (int, char**));
+void scheme_startup_finished ();
 void initialize_scheme ();
 
 class object_rep : concrete_struct {

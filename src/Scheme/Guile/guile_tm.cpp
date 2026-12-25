@@ -79,6 +79,9 @@ new_call_back (void *closure, int argc, char** argv) {
   // functions call tm_delete, and TeXmacs' allocator is not thread-safe,
   // so run finalizers on the main thread instead (see TeXmacs_call_scm).
   scm_set_automatic_finalization_enabled (0);
+  // Nearly everything that is made during startup stays in use, so looking for
+  // garbage then is a waste of time (see scheme_startup_finished)
+  scm_gc_disable ();
 #endif
   old_call_back (argc, argv);
 }
@@ -118,6 +121,15 @@ tm_scm_to_latin1_stringn (SCM s, size_t* len) {
 
 int guile_argc;
 char **guile_argv;
+
+void
+scheme_startup_finished () {
+#ifdef GUILE_D
+  static bool done= false;
+  if (!done) scm_gc_enable ();
+  done= true;
+#endif
+}
 
 void
 start_scheme (int argc, char** argv, void (*call_back) (int, char**)) {

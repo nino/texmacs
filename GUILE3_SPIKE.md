@@ -155,6 +155,10 @@ same file, and many macros read tables that earlier forms fill in.
   cache records their number, sizes and times. Times alone were not enough: a newly
   installed app can be older than the cache of the previous one. Changing one
   file recompiles what loads (about 4 s for a full startup).
+- **Shipped compiled:** `packages/macos/make-app.sh` runs
+  `packages/macos/compile-scheme.scm`, so the installed app contains the compiled
+  files and its first launch compiles nothing. A macro redefined in a user's own
+  files does not change app files that are already compiled.
 - **Macros that do work while expanding** (filling tables, checking for external
   tools: `converter`, `lazy-define`, `lazy-format`, `define-group`, ...) call
   `(expansion-not-cacheable!)`. The top-level form that used them is cached
@@ -234,3 +238,32 @@ Full startup to the `-x` command and quit, warm font cache, Apple Silicon:
 
 The rest of startup is no longer Scheme: loading every TeXmacs module from
 the cache takes 2 s, against 11 s while compiling them.
+
+### From launch to the first window
+
+Time from starting the packaged app until its window shows the document of the
+previous session (M4 Max, median of 6 launches, alternating between the two):
+
+| | Before | After |
+| --- | --- | --- |
+| Normal launch | 1.38 s | 0.55 s |
+| First launch after an install (single launches) | 5.2 s | 1.2 to 2.2 s |
+
+What made the difference:
+
+- The app ships with its Scheme compiled (see "Compiling").
+- `init-texmacs.scm` only loads the cache; the rest is in
+  `init-texmacs-main.scm`, which is compiled like any other file.
+- The first window stays hidden until it shows a document, so its menus are built
+  once (`open_windows_of_previous_session`).
+- The keyboard definitions, which load a large part of TeXmacs, wait until the
+  window is there (`delay-shortcuts`). Until then, help balloons do not mention
+  shortcuts. A function that is called earlier has to be in a `lazy-define`.
+- Programs are looked up in `$PATH` directly instead of by running `which`.
+- Qt lists the fonts in the background, and Guile collects no garbage during the
+  first two seconds.
+
+`TEXMACS_STARTUP_TRACE=1` prints how long each step takes (macOS only).
+
+What is left is spread out: macOS and Qt need about 0.12 s before TeXmacs can show
+anything, and the rest is Guile, the menus and typesetting the document.

@@ -560,12 +560,14 @@ set_global_options  (int argc, char** argv)  {
 void
 TeXmacs_main (int argc, char** argv) {
 
+  startup_mark ("Guile booted");
   set_global_options (argc, argv);
 
   if (DEBUG_STD) debug_boot << "Installing internal plug-ins...\n";
   bench_start ("initialize plugins");
   init_plugins ();
   bench_cumul ("initialize plugins");
+  startup_mark ("internal plug-ins");
   if (DEBUG_STD) debug_boot << "Opening display...\n";
   
   gui_open (argc, argv);
@@ -574,6 +576,7 @@ TeXmacs_main (int argc, char** argv) {
   { // opening scope for server sv
     if (DEBUG_STD) debug_boot << "Starting server...\n";
     server sv;
+    startup_mark ("server and Scheme files");
   
     // append commands to open standard welcome messages if needed
     if (install_status == 1) {
@@ -591,16 +594,22 @@ TeXmacs_main (int argc, char** argv) {
       extra_init_cmd << cmd;
     }
   
-    if (number_buffers () == 0) {
+    // Start with the documents of the previous session, unless there are
+    // documents or commands on the command line
+    bool restore= !headless_mode && where == "" &&
+                  extra_init_cmd == "" && my_init_cmds == "";
+    if (number_buffers () == 0 && !restore) {
       //FIMXE: the above test is always true since there is no window open yet
       // maybe just remove the test
       if (DEBUG_STD) debug_boot << "Creating 'no name' buffer...\n";
       open_window ();
+      startup_mark ("first window");
     }
     if (!headless_mode) {
       // Reopen the documents of the previous session, unless documents
       // were given on the command line
-      if (where == "") extra_init_cmd << " (restore-session-at-startup)";
+      if (restore); // done below
+      else if (where == "") extra_init_cmd << " (restore-session-at-startup)";
       else extra_init_cmd << " (start-session-without-restore)";
     }
     extra_init_cmd << "(delayed (:idle 1) (keyboard-focus-on \"canvas\"))"; 
@@ -627,9 +636,23 @@ TeXmacs_main (int argc, char** argv) {
       server_start ();
     }
     release_boot_lock ();
+    if (restore) {
+      open_windows_of_previous_session ();
+#ifdef OS_MACOS
+      mac_display_windows ();
+#endif
+      startup_mark ("session restored");
+    }
     
     // inject scheme commands 
     if (N(extra_init_cmd) > 0) exec_delayed (scheme_cmd (extra_init_cmd));
+#ifdef QTTEXMACS
+    // The first garbage collection should not delay showing the first window
+    if (!headless_mode) QTimer::singleShot (2000, scheme_startup_finished);
+    else
+#endif
+    scheme_startup_finished ();
+    startup_mark ("event loop");
     gui_start_loop ();
   
     if (DEBUG_STD) debug_boot << "Stopping server...\n";
@@ -778,6 +801,7 @@ immediate_options (int argc, char** argv) {
 int
 texmacs_entrypoint (int argc, char** argv) {
   immediate_options (argc, argv);
+  startup_mark ("main, options read");
 
 #ifdef STACK_SIZE
   struct rlimit limit;
@@ -794,8 +818,11 @@ texmacs_entrypoint (int argc, char** argv) {
   original_path= get_env ("PATH");
   boot_hacks ();
   windows_delayed_refresh (1000000000);
+  startup_mark ("boot hacks");
   TeXmacs_init_paths (argc, argv);
+  startup_mark ("paths");
   load_user_preferences ();
+  startup_mark ("preferences");
 
 
 #ifdef QTTEXMACS
@@ -811,6 +838,10 @@ texmacs_entrypoint (int argc, char** argv) {
 #endif
 #endif
     qtmapp= new QTMApplication (argc, argv);
+#ifdef OS_MACOS
+    mac_prepare_fonts ();
+#endif
+    startup_mark ("QApplication");
   }
 #endif
 #ifdef OS_ANDROID
@@ -831,6 +862,7 @@ texmacs_entrypoint (int argc, char** argv) {
   }
 #endif 
 
+  startup_mark ("alternate startup key");
 #ifdef QTTEXMACS
   // initialize the Qt application infrastructure
   if (headless_mode)
@@ -838,6 +870,7 @@ texmacs_entrypoint (int argc, char** argv) {
   else
     ((QTMApplication*)qtmapp)->load();
 #endif
+  startup_mark ("Qt theme");
 
   // Open urls via a single TeXmacs instance
 #if !defined(OS_MACOS)  
@@ -878,9 +911,11 @@ texmacs_entrypoint (int argc, char** argv) {
   the_et     = tuple ();
   the_et->obs= ip_observer (path ());
   cache_initialize ();
+  startup_mark ("disk caches");
   bench_start ("initialize texmacs");
   init_texmacs ();
   bench_cumul ("initialize texmacs");
+  startup_mark ("init_texmacs");
   start_scheme (argc, argv, TeXmacs_main);
 #ifdef QTTEXMACS
   if (headless_mode)
