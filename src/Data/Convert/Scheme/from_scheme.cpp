@@ -21,6 +21,9 @@
 string
 unslash (string s) {
   int i, n= N(s);
+  for (i=0; i<n; i++)
+    if (s[i] == '\\') break;
+  if (i == n) return s;
   string r;
   for (i=0; i<n; i++)
     if ((s[i]=='\\') && ((i+1)<n))

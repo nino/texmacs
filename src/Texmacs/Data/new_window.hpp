@@ -22,12 +22,18 @@ url  get_current_window ();
 url  window_to_buffer (url win);
 void window_set_buffer (url win, url name);
 void window_focus (url win);
+void window_raise (url win);
 void switch_to_window (url win);
 string window_get_geometry_state (url win);
 void window_set_geometry_state (url win, string state);
 
 url  create_buffer ();
 url  open_window (tree geom= "");
+bool is_building_first_window ();
+bool is_restoring_windows ();
+bool show_hidden_window ();
+bool are_windows_pending ();
+void open_windows_of_previous_session ();
 void clone_window ();
 void kill_buffer (url name);
 void kill_window (url name);

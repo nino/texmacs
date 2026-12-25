@@ -25,6 +25,12 @@
 ;; A cached file is used only if it is newer than its source and if no Scheme
 ;; file of TeXmacs has changed since, as a change to a macro anywhere can change
 ;; how other files expand.  Set TEXMACS_GUILE_CACHE=0 to turn the cache off.
+;;
+;; A packaged TeXmacs comes with its files already compiled, in the folder
+;; "compiled" (see packages/macos/make-app.sh), so that its first start does
+;; not have to compile anything.  These are used as long as TeXmacs' own Scheme
+;; files are exactly those that were compiled; otherwise, and for the user's
+;; files, the cache is used.
 
 (define tm-cache-core-primitive-load primitive-load)
 (define tm-cache-core-primitive-load-path primitive-load-path)
@@ -66,10 +72,24 @@
 (define (tm-cache-expansion-not-cacheable!)
   (set! tm-cache-uncacheable-count (+ tm-cache-uncacheable-count 1)))
 
-;; Describes the Scheme sources of TeXmacs and the version of Guile.  Comparing
+;; What (eval '(define-public VAR VAL) texmacs-user) does, and the same for a
+;; macro with the transformer F, without having to expand and interpret these
+;; forms at every start: TeXmacs makes thousands of such definitions
+(define (tm-define-public! var val)
+  (module-define! texmacs-user var val)
+  (module-export! texmacs-user (list var)))
+(define (tm-define-public-macro! var f)
+  (tm-define-public! var
+    (make-syntax-transformer var 'macro
+      (lambda (y) ; as in Guile's define-macro
+        (syntax-case y ()
+          ((_ . args)
+           (datum->syntax y (apply f (syntax->datum #'args)))))))))
+
+;; Describes the Scheme sources in ROOT and the version of Guile.  Comparing
 ;; times with the cache is not enough: a newly installed TeXmacs can be older
 ;; than what was cached for the previous one in the same place.
-(define (tm-cache-signature)
+(define (tm-cache-compute-signature root)
   (let ((files 0) (size 0) (times 0) (newest 0))
     (define (scan dir depth)
       (let ((d (false-if-exception (opendir dir))))
@@ -90,11 +110,19 @@
                              (set! newest (max newest (stat:mtime s))))))))
                 (loop))))
           (closedir d))))
-    (for-each (lambda (root)
-                (scan (string-append root "progs") 10)
-                (scan (string-append root "plugins") 10))
-              tm-cache-roots)
+    (scan (string-append root "progs") 10)
+    (scan (string-append root "plugins") 10)
     (object->string (list (version) files size times newest))))
+
+(define tm-cache-signatures '())
+(define (tm-cache-signature root)
+  (or (assoc-ref tm-cache-signatures root)
+      (let ((sig (tm-cache-compute-signature root)))
+        (set! tm-cache-signatures (acons root sig tm-cache-signatures))
+        sig)))
+
+(define (tm-cache-read-signature file)
+  (false-if-exception (call-with-input-file file read)))
 
 (define (tm-cache-time file) ; in nanoseconds, 0 if there is no such file
   (let ((s (stat file #f)))
@@ -108,10 +136,8 @@
       (let ((file (string-append tm-cache-dir (if (null? tm-cache-roots) "/"
                                                   (car tm-cache-roots))
                                  "signature"))
-            (sig (tm-cache-signature)))
-        (when (not (equal? (false-if-exception
-                            (call-with-input-file file read))
-                           sig))
+            (sig (map tm-cache-signature tm-cache-roots)))
+        (when (not (equal? (tm-cache-read-signature file) sig))
           (tm-cache-mkdir-p (dirname file))
           (false-if-exception
            (call-with-output-file file (lambda (port) (write sig port)))))
@@ -120,6 +146,24 @@
 
 (define (tm-cache-file file)
   (string-append tm-cache-dir (canonicalize-path file) ".go"))
+
+;; The compiled files that came with TeXmacs: their folder, or #f if there are
+;; none or if they are not for the present Scheme files
+(define tm-cache-shipped-dir
+  (and (pair? tm-cache-roots)
+       (let* ((root (car tm-cache-roots))
+              (dir (string-append root "compiled/"))
+              (sig (tm-cache-read-signature (string-append dir "signature"))))
+         (and sig (equal? sig (tm-cache-signature root)) dir))))
+
+(define (tm-cache-shipped-file file) ; #f if FILE did not come compiled
+  (and tm-cache-shipped-dir
+       (let ((name (canonicalize-path file)) (root (car tm-cache-roots)))
+         (and (string-prefix? root name)
+              (let ((go (string-append tm-cache-shipped-dir
+                                       (substring name (string-length root))
+                                       ".go")))
+                (and (file-exists? go) go))))))
 
 (define (tm-cache-mkdir-p dir)
   (when (and (not (string-null? dir)) (not (file-exists? dir)))
@@ -133,7 +177,7 @@
          (>= t (tm-cache-sources-stamp)))))
 
 (define (tm-cache-write go code)
-  (let ((tmp (string-append go ".tmp")))
+  (let ((tmp (string-append go "." (number->string (getpid)) ".tmp")))
     (tm-cache-mkdir-p (dirname go))
     (call-with-output-file tmp
       (lambda (port) ((@ (ice-9 binary-ports) put-bytevector) port code))
@@ -166,6 +210,8 @@
 ;; Load FILE form by form, as the interpreter does, keeping the expanded
 ;; forms, then compile them.
 (define (tm-cache-load-and-compile file go)
+  ;; Note the signature first: whatever is older than it counts as out of date
+  (tm-cache-sources-stamp)
   (let ((port (open-input-file file #:encoding "ISO-8859-1"))
         (start (current-module))
         (forms '()))
@@ -191,17 +237,25 @@
         (set-current-module start)
         (tm-cache-compile file go (reverse forms))))))
 
-(define (tm-cache-load file)
-  (let ((go (tm-cache-file file)))
-    (if %load-hook (%load-hook file))
-    (if (tm-cache-fresh? file go)
-        ;; Not load-thunk-from-file: it maps constants read-only, but some
-        ;; TeXmacs code modifies quoted lists, which works when interpreted
+;; Not load-thunk-from-file: it maps constants read-only, but some TeXmacs code
+;; modifies quoted lists, which works when interpreted
+(define (tm-cache-load-compiled go)
+  (let ((thunk (and (defined? 'tm-load-compiled-file)
+                    (tm-load-compiled-file go))))
+    (if thunk (thunk)
         (let ((code (call-with-input-file go
                       (@ (ice-9 binary-ports) get-bytevector-all)
                       #:binary #t)))
-          (((@ (system vm loader) load-thunk-from-memory) code)))
-        (tm-cache-load-and-compile file go))))
+          (((@ (system vm loader) load-thunk-from-memory) code))))))
+
+(define (tm-cache-load file)
+  (if %load-hook (%load-hook file))
+  (let ((shipped (tm-cache-shipped-file file)))
+    (if shipped (tm-cache-load-compiled shipped)
+        (let ((go (tm-cache-file file)))
+          (if (tm-cache-fresh? file go)
+              (tm-cache-load-compiled go)
+              (tm-cache-load-and-compile file go))))))
 
 (define (tm-cache-own-file? file)
   (and (string-suffix? ".scm" file)

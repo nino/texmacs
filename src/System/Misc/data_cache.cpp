@@ -124,6 +124,12 @@ do_cache_dir (string name) {
 
 bool
 do_cache_stat (string name) {
+#ifndef OS_MINGW
+  // Asking the system is faster than using the cache, which also has to be
+  // loaded at startup
+  (void) name;
+  return false;
+#endif
   return
     starts (name, texmacs_path_string) ||
     starts (name, texmacs_font_path_string) ||
@@ -132,6 +138,10 @@ do_cache_stat (string name) {
 
 bool
 do_cache_stat_fail (string name) {
+#ifndef OS_MINGW
+  (void) name;
+  return false;
+#endif
   return
     !ends (name, ".ts") &&
     (starts (name, texmacs_path_string) ||
@@ -239,7 +249,9 @@ cache_refresh () {
   cache_changed= hashset<string> ();
   cache_load ("file_cache");
   cache_load ("dir_cache.scm");
+#ifdef OS_MINGW
   cache_load ("stat_cache.scm");
+#endif
   cache_load ("font_cache.scm");
   cache_load ("validate_cache.scm");
 }

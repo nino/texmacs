@@ -269,12 +269,15 @@
               (list (list 'plugin-input-converter% (list name key) im)))
             (plugin-input-converters-rules name (cdr l)))))
 
+(tm-define (plugin-input-converters-declare name)
+  (lazy-input-converter-force name)
+  (logic-group plugin-input-converters% ,name))
+
 (tm-define-macro (plugin-input-converters name2 . l)
   (let ((name (if (string? name2) name2 (symbol->string name2))))
-    (expansion-not-cacheable!)
-    (lazy-input-converter-force name)
-    (logic-group plugin-input-converters% ,name)
-    `(logic-rules ,@(plugin-input-converters-rules name l))))
+    `(begin
+       (plugin-input-converters-declare ,name)
+       (logic-rules ,@(plugin-input-converters-rules name l)))))
 
 (define (plugin-input-ref key)
   (lazy-input-converter-force plugin-input-current-plugin)

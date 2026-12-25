@@ -841,6 +841,34 @@ search_score (url u, array<string> a) {
 * Finding recursive non hidden subdirectories of a given directory
 ******************************************************************************/
 
+#ifndef OS_MINGW
+static void
+search_sub_dirs (url& all, url root, string name) {
+  // Same as below for a folder with a given name on disk.  Reading the folder
+  // tells which entries are folders, without looking at each of its files.
+  array<string> dirs;
+  c_string _name (name);
+  DIR* dir= opendir (_name);
+  if (dir != NULL) {
+    while (struct dirent* e= readdir (dir)) {
+      if (e->d_name[0] == '.') continue;
+      bool is_dir= (e->d_type == DT_DIR);
+      if (e->d_type == DT_LNK || e->d_type == DT_UNKNOWN) {
+        struct stat buf;
+        c_string sub (name * "/" * string (e->d_name));
+        is_dir= stat (sub, &buf) == 0 && S_ISDIR (buf.st_mode);
+      }
+      if (is_dir) dirs << string (e->d_name);
+    }
+    closedir (dir);
+  }
+  merge_sort (dirs);
+  for (int i=N(dirs)-1; i>=0; i--)
+    search_sub_dirs (all, root * dirs[i], name * "/" * dirs[i]);
+  all= root | all;
+}
+#endif
+
 static void
 search_sub_dirs (url& all, url root) {
   if (is_none (root));
@@ -849,6 +877,12 @@ search_sub_dirs (url& all, url root) {
     search_sub_dirs (all, root[1]);
   }
   else if (is_directory (root)) {
+#ifndef OS_MINGW
+    if (is_rooted_name (root) && !is_ramdisc (root)) {
+      search_sub_dirs (all, root, concretize (root));
+      return;
+    }
+#endif
     bool err= false;
     array<string> a= read_directory (root, err);
     if (!err) {

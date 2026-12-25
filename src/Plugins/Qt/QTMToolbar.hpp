@@ -80,6 +80,7 @@ private:
   int mIconWidth;
   int mIconHeight;
   int mToolbarMargin;
+  bool mSizedWithButtons= false;
 
   void scrollBy (int dx);
   void updateNavButtons ();

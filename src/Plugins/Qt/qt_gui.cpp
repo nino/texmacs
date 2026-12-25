@@ -59,6 +59,9 @@
 #include "QTMGuiHelper.hpp"
 #include "QTMWidget.hpp"
 #include "QTMWindow.hpp"
+#if QT_VERSION >= 0x060000
+#include "QTMMainTabWindow.hpp"
+#endif
 
 #ifdef MACOSX_EXTENSIONS
 #include "MacOS/mac_utilities.h"
@@ -652,8 +655,29 @@ gui_open (int& argc, char** argv) {
   setlocale (LC_NUMERIC, "C");
 }
 
+static void
+type_test_key () {
+  // For measuring when the user can start typing: TEXMACS_STARTUP_TRACE=key
+  // types a letter as soon as a document has the keyboard focus
+  QWidget* w= QApplication::focusWidget ();
+  if (qobject_cast<QTMWidget*> (w) == NULL) {
+    QTimer::singleShot (1, type_test_key);
+    return;
+  }
+  startup_mark ("key pressed");
+  QCoreApplication::postEvent
+    (w, new QKeyEvent (QEvent::KeyPress, Qt::Key_X, Qt::NoModifier, "x"));
+}
+
 void
 gui_start_loop () {
+  if (get_env ("TEXMACS_STARTUP_TRACE") == "key")
+    QTimer::singleShot (0, type_test_key);
+  // The first key needs the keyboard shortcuts: load them while the system
+  // is busy with giving the window the focus
+  if (!headless_mode)
+    QTimer::singleShot (0, [] () {
+      call ("lazy-keyboard-force"); startup_mark ("shortcuts loaded"); });
   // start the main loop
   the_gui->event_loop ();
 }
@@ -680,6 +704,37 @@ void
 gui_maximal_extents (SI& width, SI& height) {
     // get the maximal size of a window (can be larger than the screen size)
   the_gui->get_max_size (width, height);
+}
+
+bool show_hidden_window ();
+
+static void
+show_next_window () {
+  // One window at a time, and only when nothing else is waiting, so that
+  // typing in the front window goes first
+  static int tries= 0;
+  bool wait= the_gui->has_waiting_events () ||
+    (tries < 30 && QApplication::focusWidget () == NULL);
+  if (wait && tries < 100) {
+    tries++;
+    QTimer::singleShot (10, show_next_window);
+  }
+  else if (show_hidden_window ()) QTimer::singleShot (0, show_next_window);
+}
+
+void
+gui_show_windows_later () {
+  QTimer::singleShot (30, show_next_window);
+}
+
+void
+gui_hold_windows (bool flag) {
+  // While this is on, new tabs do not appear on the screen
+#if QT_VERSION >= 0x060000
+  QTMMainTabWindow::holdWindows= flag;
+#else
+  (void) flag;
+#endif
 }
 
 void
@@ -1341,8 +1396,10 @@ command_queue::exec_pending () {
   // Pass 1: immediate commands (scheduled via exec(), not exec_pause())
   for (int i = 0; i < n; i++) {
     time_t dt = batch_now - b[i];
-    if (dt >= 1000000000)
+    if (dt >= 1000000000) {
       (void) call (a[i]);
+      startup_mark ("command");
+    }
     else if (dt >= 0)
       bg_idx << i;
   }

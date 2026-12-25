@@ -14,6 +14,10 @@
 #include "string.hpp"
 
 bool mac_alternate_startup();
+void mac_prepare_fonts ();
+void mac_prepare_menus ();
+void mac_prepare_files (const char* dir);
+void mac_display_windows ();
 
 void mac_begin_remote();
 void mac_end_remote();
@@ -30,6 +34,7 @@ void mac_end_server ();
 class QWidget;
 // Title bar integration for the tabbed main window (QTMMainTabWindow)
 void mac_setup_tab_window_title_bar (QWidget* widget);
+void mac_show_behind (QWidget* widget);
 bool mac_title_bar_metrics (QWidget* widget, int& height, int& buttons_right);
 void mac_title_bar_double_click (QWidget* widget);
 // Placement of Qt tool tips (in points)

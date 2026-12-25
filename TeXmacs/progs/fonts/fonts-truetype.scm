@@ -14,7 +14,7 @@
 (texmacs-module (fonts fonts-truetype))
 
 (set-font-rules
-  `(((luxi tt bold slanted $s $d) (truetype luximbi $s $d))
+  '(((luxi tt bold slanted $s $d) (truetype luximbi $s $d))
     ((luxi tt bold $c $s $d) (truetype luximb $s $d))
     ((luxi tt $b slanted $s $d) (truetype luximri $s $d))
     ((luxi tt $b $c $s $d) (truetype luximr $s $d))
@@ -157,11 +157,4 @@
     ((termes $v bold italic $s $d) (unicode texgyretermes-bolditalic $s $d))
     ((termes $v bold $b $s $d) (unicode texgyretermes-bold $s $d))
     ((termes $v $a italic $s $d) (unicode texgyretermes-italic $s $d))
-    ((termes $v $a $b $s $d) (unicode texgyretermes-regular $s $d))
-
-    ((sys-chinese $v $a $b $s $d)
-     (,(string->symbol (default-chinese-font)) $v $a $b $s $d))
-    ((sys-japanese $v $a $b $s $d)
-     (,(string->symbol (default-japanese-font)) $v $a $b $s $d))
-    ((sys-korean $v $a $b $s $d)
-     (,(string->symbol (default-korean-font)) $v $a $b $s $d))))
+    ((termes $v $a $b $s $d) (unicode texgyretermes-regular $s $d))))

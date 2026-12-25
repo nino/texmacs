@@ -9,7 +9,9 @@
 #
 # The app contains Qt, the other libraries, TeXmacs' own files and Guile. For
 # Guile 3, its Scheme files and their compiled versions go into
-# share/guile, where TeXmacs looks for them (see guile_tm.cpp).
+# share/guile, where TeXmacs looks for them (see guile_tm.cpp). TeXmacs' own
+# Scheme files are compiled too, so that the first start is not slower than
+# the next ones (see guile-cache.scm).
 # The app is signed for this Mac only ("ad hoc").
 
 set -e
@@ -19,8 +21,8 @@ root=${0:A:h:h:h}; build=${1:A}; app=${2:A}
 [[ ! -e $app ]] || { echo "$app exists already" >&2; exit 1 }
 setting () { sed -n "s/^$1:[A-Z]*=//p" $build/CMakeCache.txt }
 qt=$(setting Qt6_DIR); qt=${qt%/lib/cmake/Qt6}
-log=$(mktemp); done=
-trap '[[ -n $done ]] || rm -rf $app; rm -f $log' EXIT  # leave no half app
+tmp=$(mktemp -d); tmp=${tmp:A}; log=$tmp/log; done=
+trap '[[ -n $done ]] || rm -rf $app; rm -rf $tmp' EXIT  # leave no half app
 
 mkdir -p ${app:h}
 ditto $build/TeXmacs.app $app
@@ -30,7 +32,7 @@ cp $root/packages/macos/PkgInfo $app/Contents/
 cp $root/packages/macos/{Assets.car,TeXmacs-document.icns} $res/
 ditto $root/src/Plugins/Cocoa/English.lproj $res/English.lproj
 rsync -a --exclude CMakeFiles --exclude CMakeLists.txt \
-  --exclude cmake_install.cmake $build/TeXmacs/ $tm/
+  --exclude cmake_install.cmake --exclude /compiled $build/TeXmacs/ $tm/
 for x in $build/plugins/*/tm_*(N*); do  # compiled programs of plugins
   mkdir -p $tm/plugins/${x:h:t}/bin; cp $x $tm/plugins/${x:h:t}/bin/
 done
@@ -95,6 +97,34 @@ rpaths=$(otool -l $app/Contents/MacOS/TeXmacs | awk '$1 == "path" { print $2 }')
 [[ -z $bad ]] || { echo "libraries missing from the app:\n$bad" >&2; exit 1 }
 
 codesign --force --deep -s - $app 2> $log || { cat $log; exit 1 }
+
+if [[ -d $res/share/guile ]]; then  # compile TeXmacs' Scheme files
+  ( export TEXMACS_HOME_PATH=$tmp/home XDG_CACHE_HOME=$tmp/cache
+    export TEXMACS_PATH=$tm SIGNATURE_FILE=$tmp/signature
+    export QT_QPA_PLATFORM=offscreen
+    $app/Contents/MacOS/TeXmacs -x \
+      "(load \"$root/packages/macos/compile-scheme.scm\")" -q ) > $log 2>&1 || true
+  [[ -s $tmp/signature ]] ||
+    { tail -30 $log; echo "cannot compile the Scheme files" >&2; exit 1 }
+  grep -a "^not compiled" $log || true
+  ditto $tmp/cache/guile/ccache/*/texmacs$tm $tm/compiled
+  cp $tmp/signature $tm/compiled/
+
+  # The environments of the usual styles, which take up to a second to compute
+  mkdir -p $tmp/home2 $tm/compiled/styles
+  ( export TEXMACS_HOME_PATH=$tmp/home2 TEXMACS_PATH=$tm
+    export QT_QPA_PLATFORM=offscreen
+    $app/Contents/MacOS/TeXmacs -x \
+      "(load \"$root/packages/macos/compute-styles.scm\")" -q ) > $log 2>&1 || true
+  cp $tmp/home2/system/cache/__*__ $tm/compiled/styles/ ||
+    { tail -30 $log; echo "cannot compute the styles" >&2; exit 1 }
+  LC_ALL=C sed -i '' "s|$tm/|@TEXMACS_PATH@/|g" $tm/compiled/styles/*  # the app can move
+  if grep -alF -e $tmp -e $app $tm/compiled/styles/*; then
+    echo "these styles depend on where they were computed" >&2; exit 1
+  fi
+  codesign --force --deep -s - $app 2> $log || { cat $log; exit 1 }
+fi
+
 codesign --verify --deep --strict $app
 done=1
 echo "$app: $(du -sh $app | cut -f1)"

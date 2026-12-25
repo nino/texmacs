@@ -139,6 +139,15 @@ tmg_window_get_property (tmscm arg1) {
 }
 
 tmscm
+tmg_refresh_menu_cache () {
+  // TMSCM_DEFER_INTS;
+  get_server()->refresh ();
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
 tmg_show_header (tmscm arg1) {
   TMSCM_ASSERT_BOOL (arg1, TMSCM_ARG1, "show-header");
 
@@ -576,6 +585,7 @@ initialize_glue_server () {
   tmscm_install_procedure ("window-get-serial",  tmg_window_get_serial, 0, 0, 0);
   tmscm_install_procedure ("window-set-property",  tmg_window_set_property, 2, 0, 0);
   tmscm_install_procedure ("window-get-property",  tmg_window_get_property, 1, 0, 0);
+  tmscm_install_procedure ("refresh-menu-cache",  tmg_refresh_menu_cache, 0, 0, 0);
   tmscm_install_procedure ("show-header",  tmg_show_header, 1, 0, 0);
   tmscm_install_procedure ("show-icon-bar",  tmg_show_icon_bar, 2, 0, 0);
   tmscm_install_procedure ("show-side-tools",  tmg_show_side_tools, 2, 0, 0);

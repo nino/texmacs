@@ -57,6 +57,8 @@ format_exists (string format) {
 
 tree
 generic_to_tree (string s, string fm) {
+  // The most common case, without loading the converters for all formats
+  if (fm == "texmacs-document") return texmacs_document_to_tree (s);
   return as_tree (call ("generic->texmacs", s, fm));
 }
 

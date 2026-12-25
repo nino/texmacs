@@ -145,7 +145,10 @@ debug_message_sub (string channel, string msg) {
 void
 debug_message (string channel, string msg) {
   debug_message_sub (channel, msg);
-  if (texmacs_started && channel != "debug-widgets")
+  // "debug-automatic" is only used for notices such as "With linked TrueType
+  // support", which should not load the Scheme code of the console at startup
+  if (texmacs_started && channel != "debug-widgets" &&
+      channel != "debug-automatic")
     call ("notify-debug-message", object (channel));
 }
 

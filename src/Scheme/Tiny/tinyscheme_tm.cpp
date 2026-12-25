@@ -69,6 +69,10 @@ scm object_stack;
  ******************************************************************************/
 
 void
+scheme_startup_finished () {
+}
+
+void
 start_scheme (int argc, char** argv, void (*call_back) (int, char**)) {
 	// gh_enter (argc, argv, call_back);
 	call_back(argc, argv);

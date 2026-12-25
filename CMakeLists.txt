@@ -688,7 +688,8 @@ set (TeXmacs_Libraries
 )
 
 if (APPLE)
-  list (APPEND TeXmacs_Libraries "-framework Cocoa" "-framework IOKit")
+  list (APPEND TeXmacs_Libraries "-framework Cocoa" "-framework IOKit"
+        "-framework QuartzCore")
 endif ()
 
 if (USE_RESVG)

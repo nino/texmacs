@@ -475,6 +475,28 @@
      (make-menu-entry-shortcut label action opt-key)
      action)))
 
+;; Looking up the first shortcut loads all keyboards.  When TeXmacs starts with
+;; the documents of the previous session, delay-shortcuts puts this off until the
+;; window is on the screen; until then, help balloons do not mention shortcuts.
+
+(define shortcuts-delayed? #f)
+
+(define (load-shortcuts)
+  (lazy-keyboard-force)
+  (set! shortcuts-delayed? #f)
+  (refresh-menu-cache)
+  (update-menus))
+
+(tm-define (delay-shortcuts)
+  (:synopsis "Load the keyboards after the first window has been shown")
+  (set! shortcuts-delayed? #t)
+  (delayed
+    (:idle 250)
+    (load-shortcuts)))
+
+(define (tooltip-shortcut src)
+  (if shortcuts-delayed? "" (kbd-find-shortcut src #f)))
+
 (define (make-menu-entry p style bar?)
   "Make @:menu-wide-item menu item."
   (let ((but (make-menu-entry-sub p style bar?))
@@ -483,7 +505,7 @@
         (let* ((text (caddr label))
                (cmd (and (nnull? (cdr p)) (procedure? (cadr p)) (cadr p)))
                (src (and cmd (promise-source cmd)))
-               (sh (and src (kbd-find-shortcut src #f)))
+               (sh (and src (tooltip-shortcut src)))
                (txt (if (or (not sh) (== sh "")) text
                         (if (string? text) 
                             (string-append text " (" sh ")")

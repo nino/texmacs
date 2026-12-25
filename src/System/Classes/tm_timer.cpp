@@ -81,6 +81,39 @@ cpu_time_ms () {
 #endif
 
 /******************************************************************************
+* Tracing the startup
+******************************************************************************/
+
+#ifdef OS_MACOS
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/sysctl.h>
+
+void
+startup_mark (const char* what) {
+  static bool on= getenv ("TEXMACS_STARTUP_TRACE") != NULL;
+  if (!on) return;
+  static double start= -1, last= 0;
+  struct timeval tp;
+  if (start < 0) {
+    struct kinfo_proc info;
+    size_t size= sizeof (info);
+    int name[4]= { CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid () };
+    if (sysctl (name, 4, &info, &size, NULL, 0) != 0) { on= false; return; }
+    tp= info.kp_proc.p_starttime;
+    start= tp.tv_sec * 1000.0 + tp.tv_usec / 1000.0;
+  }
+  gettimeofday (&tp, NULL);
+  double now= tp.tv_sec * 1000.0 + tp.tv_usec / 1000.0 - start;
+  fprintf (stderr, "[startup] %7.1f ms  +%6.1f  %s\n", now, now - last, what);
+  last= now;
+}
+#else
+void startup_mark (const char* what) { (void) what; }
+#endif
+
+/******************************************************************************
 * Routines for benchmarking
 ******************************************************************************/
 

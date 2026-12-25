@@ -87,14 +87,16 @@ void QTMApplication::init_theme () {
     else if (density == "large")
       tm_style_density= "$TEXMACS_PATH/misc/themes/standard-density-large.css";
 
-    if (mCssWatcher != nullptr) {
+    // Follow changes of the theme files, for those who edit them.  Start with
+    // this later, because macOS may need 150 ms before it watches a file
+    QTimer::singleShot (3000, this, [this] () {
+      if (mCssWatcher == nullptr) return;
       if (!mCssWatcher->files ().isEmpty ())
         mCssWatcher->removePaths (mCssWatcher->files ());
-      QString qcss_path= utf8_to_qstring (concretize (url_system (tm_style_sheet)));
-      mCssWatcher->addPath(qcss_path);
-      QString qdensity_path= utf8_to_qstring (concretize (url_system (tm_style_density)));
-      mCssWatcher->addPath(qdensity_path);
-    }
+      string files[2]= { tm_style_sheet, tm_style_density };
+      for (string u: files)
+        mCssWatcher->addPath (utf8_to_qstring (concretize (url_system (u))));
+    });
 #endif
   
   init_palette (this);

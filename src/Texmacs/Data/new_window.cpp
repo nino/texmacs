@@ -222,6 +222,17 @@ window_focus (url win) {
 }
 
 void
+window_raise (url win) {
+  // Make win the current window and bring it (or its tab) to the front
+  tm_window w= concrete_window (win);
+  if (w == NULL) return;
+  w->map ();
+  window_focus (win);
+  if (get_current_window () == win)
+    send_keyboard_focus (get_current_editor ());
+}
+
+void
 switch_to_window (url new_w) {
   url old_w= get_current_window ();
   if (new_w == old_w) return;
@@ -265,6 +276,104 @@ new_buffer_in_this_window (url name, tree doc) {
   switch_to_buffer (name);
 }
 
+#ifdef QTTEXMACS
+void gui_hold_windows (bool flag);
+void gui_show_windows_later ();
+extern bool headless_mode;
+#endif
+
+// When TeXmacs starts, all windows stay hidden until the documents of the
+// previous session have been opened.  Then only the window or tab in front is
+// drawn, and gets its menus; the others get theirs when they are first used or
+// when TeXmacs has nothing else to do (see edit_interface_rep::resume).
+static bool building_first_window= false;
+static bool restoring_windows= false;
+static array<url> hidden_windows;
+static time_t pending_until= 0;
+
+bool
+is_building_first_window () {
+  return building_first_window;
+}
+
+bool
+is_restoring_windows () {
+  return restoring_windows;
+}
+
+bool
+are_windows_pending () {
+  // Background documents wait until their windows have been shown, or for a
+  // moment if they are in tabs that cannot be seen
+  return N(hidden_windows) != 0 || texmacs_time () < pending_until;
+}
+
+void
+open_windows_of_previous_session () {
+  call ("delay-shortcuts");
+  restoring_windows= true;
+  building_first_window= true;
+  url win= open_window ();
+  building_first_window= false;
+  url scratch= window_to_view (win);
+  eval ("(restore-session-at-startup)");
+  if (window_to_view (win) == scratch && !is_none (scratch)) {
+    // Nothing was opened in the first window
+    url cur= get_current_view ();
+    set_current_view (scratch);
+    view_to_editor (scratch) -> resume ();
+    set_current_view (cur);
+  }
+  startup_mark ("documents loaded");
+  restoring_windows= false;
+  url front= get_current_window ();
+  if (concrete_window (front) != NULL)
+    get_current_editor () -> build_menus ();
+#if defined(QTTEXMACS) && defined(OS_MACOS)
+  if (!headless_mode && !support_functionality ("tab")) {
+    // Show the front window first, and the others behind it a moment later
+    array<url> others;
+    for (int i=0; i<N(hidden_windows); i++)
+      if (hidden_windows[i] != front) others << hidden_windows[i];
+    hidden_windows= others;
+    if (concrete_window (front) != NULL) window_raise (front);
+    if (N(others) != 0) gui_show_windows_later ();
+    return;
+  }
+#endif
+#ifdef QTTEXMACS
+  gui_hold_windows (true);
+#endif
+  for (int i=0; i<N(hidden_windows); i++) {
+    tm_window w= concrete_window (hidden_windows[i]);
+    if (w != NULL) w->map ();
+  }
+#ifdef QTTEXMACS
+  gui_hold_windows (false);
+#endif
+  hidden_windows= array<url> ();
+  if (support_functionality ("tab")) pending_until= texmacs_time () + 1500;
+  if (concrete_window (front) != NULL) window_raise (front);
+}
+
+bool
+show_hidden_window () {
+  // Show one more window of the previous session; return false after the last
+  while (N(hidden_windows) != 0) {
+    tm_window w= concrete_window (hidden_windows[0]);
+    hidden_windows= range (hidden_windows, 1, N(hidden_windows));
+    if (w == NULL) continue;
+#ifdef QTTEXMACS
+    gui_hold_windows (true);
+    w->map ();
+    gui_hold_windows (false);
+#endif
+    if (N(hidden_windows) == 0) startup_mark ("all windows shown");
+    return N(hidden_windows) != 0;
+  }
+  return false;
+}
+
 url
 new_buffer_in_new_window (url name, tree doc, tree geom) {
   if (is_nil (concrete_buffer (name)))
@@ -272,7 +381,8 @@ new_buffer_in_new_window (url name, tree doc, tree geom) {
   url win= new_window (false, geom);
   window_set_view (win, get_passive_view (name), true);
   tm_window w= concrete_window (win);
-  if (w != NULL) w->map ();
+  if (restoring_windows) hidden_windows << win;
+  else if (w != NULL) w->map ();
   return win;
 }
 

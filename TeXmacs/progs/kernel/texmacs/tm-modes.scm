@@ -32,7 +32,13 @@
            (deps* (map list (map texmacs-mode-pred deps)))
            (l (if (== action #t) deps* (cons action deps*)))
            (test (if (null? l) #t (if (null? (cdr l)) (car l) (cons 'and l))))
-           (defn `(define-public (,pred) ,test))
+           (defn (if (guile-d?)
+                     ;; Guile 2+: define in the shared module without leaving
+                     ;; an unbound placeholder in the current one; the let
+                     ;; gives the procedure its name
+                     `(tm-define-public! ',pred
+                                         (let ((,pred (lambda () ,test))) ,pred))
+                     `(define-public (,pred) ,test)))
            (rules (map (lambda (dep) (list dep mode)) deps))
            (logic-cmd `(logic-rules ,@rules))
            (arch1 `(set-symbol-procedure! ',mode ,pred))
@@ -44,9 +50,7 @@
 
 (define-public-macro (texmacs-modes . l)
   (if (guile-d?)
-      ;; Guile 2+: define in the shared module without leaving unbound
-      ;; placeholders in the current one
-      `(eval '(begin ,@(map texmacs-mode l)) texmacs-user)
+      `(begin ,@(map texmacs-mode l))
       `(begin
          (set! temp-module (current-module))
          (set-current-module texmacs-user)
